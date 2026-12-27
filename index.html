@@ -41,6 +41,8 @@ label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center
 #wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#000c;color:#fff;padding:24px;gap:10px;font-weight:600}#wait i{width:44px;height:44px;margin:auto;border:4px solid #fff4;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
 #toast{position:absolute;left:16px;right:16px;top:12px;margin:auto;max-width:520px;background:#fff;color:#0e1a24;border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 4px 20px #0006;z-index:2}
 #fit{position:absolute;right:12px;bottom:12px;background:#fff;color:var(--blue);border-radius:12px;width:48px;height:48px;padding:12px;box-shadow:0 2px 12px #0006}#fit svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2}
+/* Chạy từ màn hình chính: iPhone tính 100% thiếu phần thanh giờ, và làm mờ mép dưới thanh giờ */
+@media(display-mode:standalone){html,body{height:100vh}header{padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:4px}nav{padding-bottom:max(4px,calc(env(safe-area-inset-bottom,0px) - 12px))}}
 @media(prefers-reduced-motion:reduce){#wait i{animation-duration:4s}}
 </style></head><body>
 <header><h1 id="name">Xem bản vẽ CAD<small id="sub">Mở tệp DWG hoặc DXF</small></h1><button id="bInfo">Thông tin</button></header>
