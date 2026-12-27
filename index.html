@@ -73,7 +73,7 @@ label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center
 <script src="sample.js"></script><script src="app.js"></script>
 <script>
 // Lưu ứng dụng vào máy để mở được khi không có mạng
-if ('serviceWorker' in navigator) {
+if (!self.NATIVE && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
     document.getElementById('off').textContent = 'Đã lưu vào máy, dùng được khi không có mạng.';
   }).catch(() => { document.getElementById('off').textContent = 'Chưa lưu được để dùng ngoại tuyến. Hãy mở lại khi có mạng.'; });
