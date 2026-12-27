@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Xem bản vẽ CAD</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Xem CAD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#00509e">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14202b);--ink:light-dark(#0e1a24,#eef4f9);--dim:light-dark(#4d5d6b,#a5b5c3);--line:light-dark(#d5dde4,#2d3e4d);--soft:light-dark(#eaf1f8,#1f2f3e);--blue:#00509e;--act:light-dark(#00509e,#6db3f5);--red:#d8232a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column;background:var(--blue);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid #ffd400;outline-offset:-3px}[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:8px;color:#fff;padding:env(safe-area-inset-top,0) max(8px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+h1{flex:1;margin:0;font-size:16px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}h1 small{display:block;font-size:13px;font-weight:400;opacity:.85;overflow:hidden;text-overflow:ellipsis}
+header button{padding:0 12px;font-weight:600}
+#stage{flex:1;position:relative;background:#000;touch-action:none;overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#tabs{display:flex;overflow-x:auto;background:var(--soft);scrollbar-width:none}#tabs button{flex:none;padding:0 16px;font-size:14px;color:var(--dim)}#tabs [aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:700}
+nav{display:grid;grid-template-columns:repeat(6,1fr);color:#fff;padding:0 env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+nav button{padding:7px 0 6px;font-size:13px;line-height:1.2}nav svg{display:block;margin:0 auto 3px;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}nav [aria-pressed=true]{background:#fff;color:var(--blue);font-weight:700}
+#panel{background:var(--bg);padding:8px 16px 10px;max-height:44vh;overflow-y:auto}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.seg{display:flex;flex:1;background:var(--soft);border-radius:10px;padding:3px}.seg button{flex:1;min-height:40px;font-size:14px;border-radius:8px;padding:0 4px}.seg [aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
+#big{font-size:28px;font-weight:700;line-height:1.2;margin:8px 0 2px;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}#det{color:var(--dim);font-size:14px;white-space:pre-line;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.b{background:var(--soft);color:var(--act);border-radius:10px;padding:0 14px;font-weight:600;font-size:15px}.p{background:var(--blue);color:#fff}
+.sheet{position:fixed;inset:auto 0 0;max-width:640px;margin:0 auto;max-height:82%;display:flex;flex-direction:column;background:var(--bg);border-radius:18px 18px 0 0;padding:6px 16px calc(12px + env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 -8px 40px #0008}
+.sheet>div:first-child{display:flex;align-items:center;justify-content:space-between}h2{font-size:20px;margin:6px 0}.list{overflow-y:auto;flex:1;overscroll-behavior:contain}
+#shade{position:fixed;inset:0;background:#0007;z-index:4}
+.it{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-bottom:1px solid var(--line);min-height:50px;padding:6px 0}.it>span{flex:1;overflow-wrap:anywhere}.it small{display:block;color:var(--dim);font-size:13px}.sw{flex:none;width:22px;height:22px;border-radius:5px;border:1px solid var(--dim)}
+.it input[type=checkbox]{width:24px;height:24px;accent-color:var(--blue);flex:none}
+input[type=search],input[type=text],select{flex:none;width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:0 12px;font-size:16px;-webkit-user-select:text;user-select:text}
+label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}label.f small{display:block;color:var(--dim);font-size:13px}
+#wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#000c;color:#fff;padding:24px;gap:10px;font-weight:600}#wait i{width:44px;height:44px;margin:auto;border:4px solid #fff4;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+#toast{position:absolute;left:16px;right:16px;top:12px;margin:auto;max-width:520px;background:#fff;color:#0e1a24;border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 4px 20px #0006;z-index:2}
+#fit{position:absolute;right:12px;bottom:12px;background:#fff;color:var(--blue);border-radius:12px;width:48px;height:48px;padding:12px;box-shadow:0 2px 12px #0006}#fit svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2}
+@media(prefers-reduced-motion:reduce){#wait i{animation-duration:4s}}
+</style></head><body>
+<header><h1 id="name">Xem bản vẽ CAD<small id="sub">Mở tệp DWG hoặc DXF</small></h1><button id="bInfo">Thông tin</button></header>
+<main id="stage"><canvas id="cv" aria-label="Bản vẽ"></canvas><canvas id="ov"></canvas><button id="fit" aria-label="Xem toàn bộ bản vẽ"><svg viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg></button><div id="toast" role="status" hidden></div><div id="wait" hidden><i></i><span id="wt"></span></div></main>
+<section id="panel" hidden><div class="row"><div class="seg" id="modes"></div></div><div id="big"></div><div id="det"></div><div class="row" style="margin-top:8px"><button class="b" id="undo">Bỏ điểm cuối</button><button class="b" id="clr">Xóa</button><button class="b" id="copy">Sao chép</button></div></section>
+<div id="tabs" role="toolbar" aria-label="Model và layout"></div>
+<nav aria-label="Công cụ">
+<button data-n="open"><svg viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v11z"/></svg>Mở</button>
+<button data-n="lay"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>Lớp</button>
+<button data-n="mea"><svg viewBox="0 0 24 24"><path d="m3 16 13-13 5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2"/></svg>Đo</button>
+<button data-n="sel"><svg viewBox="0 0 24 24"><path d="m5 3 14 8-6 2-3 6z"/></svg>Chọn</button>
+<button data-n="find"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>Tìm</button>
+<button data-n="set"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Cài đặt</button></nav>
+<div id="shade" hidden></div>
+<section class="sheet" id="s-open" hidden><div><h2>Mở bản vẽ</h2><button class="b" data-x>Đóng</button></div>
+<button class="b p" id="pick" style="width:100%;min-height:52px;margin:6px 0">Chọn tệp DWG hoặc DXF</button><input type="file" id="file" hidden>
+<p style="font-size:14px;color:var(--dim);margin:6px 0">Tệp được xử lý ngay trên máy, không tải lên đâu cả. Các tệp gần đây lưu trong ứng dụng này. <b id="off">Đang lưu ứng dụng vào máy để dùng ngoại tuyến.</b></p><div class="list" id="rec"></div></section>
+<section class="sheet" id="s-lay" hidden><div><h2>Lớp</h2><button class="b" data-x>Đóng</button></div><input type="search" id="lq" placeholder="Tìm tên lớp"><div class="row" style="margin:8px 0"><button class="b" id="lon">Bật hết</button><button class="b" id="loff">Tắt hết</button><button class="b" id="lres">Như bản vẽ</button></div><div class="list" id="ll"></div></section>
+<section class="sheet" id="s-find" hidden style="height:70%"><div><h2>Tìm chữ</h2><button class="b" data-x>Đóng</button></div><input type="search" id="fq" placeholder="Tên cọc, lý trình, ghi chú"><div class="list" id="fl"></div></section>
+<section class="sheet" id="s-set" hidden><div><h2>Cài đặt</h2><button class="b" data-x>Đóng</button></div><div class="list">
+<label class="f"><span>Nền bản vẽ</span><select id="o-bg"><option value="d">Đen</option><option value="w">Trắng</option></select></label>
+<label class="f"><span>Bảng mã chữ<small>Đổi khi chữ tiếng Việt bị lỗi</small></span><select id="o-enc"><option value="a">Tự nhận</option><option value="u">Unicode</option><option value="t">TCVN3 (.Vn)</option><option value="v">VNI</option></select></label>
+<label class="f"><span>1 đơn vị vẽ bằng</span><select id="o-un"><option value="1">1 m</option><option value="0.01">1 cm</option><option value="0.001">1 mm</option></select></label>
+<label class="f"><span>Hệ số ngang<small>Nhân vào ΔX khi đo</small></span><input type="text" inputmode="decimal" id="o-kx" value="1"></label>
+<label class="f"><span>Hệ số đứng<small>Nhân vào ΔY khi đo, dùng cho trắc dọc có tỷ lệ đứng khác tỷ lệ ngang</small></span><input type="text" inputmode="decimal" id="o-ky" value="1"></label>
+<label class="f"><span>Bắt điểm<small>Đầu mút, giữa, tâm</small></span><select id="o-sn"><option value="1">Bật</option><option value="0">Tắt</option></select></label></div></section>
+<section class="sheet" id="s-info" hidden><div><h2>Thông tin bản vẽ</h2><button class="b" data-x>Đóng</button></div><div class="list" id="inf"></div></section>
+<script src="sample.js"></script><script src="app.js"></script>
+<script>
+// Lưu ứng dụng vào máy để mở được khi không có mạng
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+    document.getElementById('off').textContent = 'Đã lưu vào máy, dùng được khi không có mạng.';
+  }).catch(() => { document.getElementById('off').textContent = 'Chưa lưu được để dùng ngoại tuyến. Hãy mở lại khi có mạng.'; });
+  navigator.storage?.persist?.();
+}
+</script></body></html>
