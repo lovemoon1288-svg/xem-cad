@@ -1,0 +1,14 @@
+name: Ký phím tắt
+on: {push: {branches: [phim-tat]}}
+permissions: {contents: write}
+jobs:
+  ky:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p /tmp/kq; python3 tao/phimtat.py; cp Linh_Tc.goc.shortcut /tmp/kq/
+          curl -sS -m 120 -D /tmp/kq/header.txt -o /tmp/kq/Linh_Tc.shortcut -F "file=@Linh_Tc.goc.shortcut;filename=Linh_Tc.shortcut" https://sign.shortcuty.app/api/v1/sign || true
+          cat /tmp/kq/header.txt; ls -l /tmp/kq; head -c 300 /tmp/kq/Linh_Tc.shortcut | strings | head
+          cd /tmp/kq && git init -q -b ket-qua-ky && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Phím tắt đã ký" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ket-qua-ky
