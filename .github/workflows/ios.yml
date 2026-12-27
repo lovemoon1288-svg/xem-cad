@@ -5,14 +5,16 @@ on:
 permissions: {contents: write}
 jobs:
   ios:
-    strategy: {fail-fast: false, matrix: {may: [macos-15, macos-26, macos-15-intel, macos-26-intel]}}
+    strategy: {fail-fast: false, matrix: {may: [macos-26-intel, macos-15]}}
     runs-on: ${{ matrix.may }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Dựng
         run: |
-          brew install xcodegen >/dev/null
+          set -o pipefail
+          curl -sLo /tmp/x.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -qo /tmp/x.zip -d /tmp/x
+          export PATH="/tmp/x/xcodegen/bin:$PATH"
           mkdir -p ios/web && cp *.html *.js *.png *.webmanifest ios/web/
           cd ios && xcodegen
           xcodebuild -version
@@ -21,7 +23,7 @@ jobs:
           cd out && zip -qry LinhTc.ipa Payload && ls -l LinhTc.ipa
       - name: Chạy thử trên iPhone giả lập
         run: |
-          cd ios
+          set -o pipefail; cd ios
           xcodebuild -project LinhTc.xcodeproj -scheme LinhTc -configuration Release -sdk iphonesimulator -derivedDataPath ds CODE_SIGNING_ALLOWED=NO build | tail -5
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k,v in sorted(d.items()) if 'iOS' in k for x in v if 'iPhone' in x['name']][-1])")
           xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
