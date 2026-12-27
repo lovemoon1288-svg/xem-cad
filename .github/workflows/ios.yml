@@ -5,7 +5,8 @@ on:
 permissions: {contents: write}
 jobs:
   ios:
-    runs-on: macos-latest
+    strategy: {fail-fast: false, matrix: {may: [macos-15, macos-14]}}
+    runs-on: ${{ matrix.may }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -35,4 +36,4 @@ jobs:
         if: always()
         run: |
           mkdir -p /tmp/kq && cp ios/out/*.png ios/out/*.ipa /tmp/kq/ || true
-          cd /tmp/kq && git init -q -b ket-qua-ios && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Kết quả dựng" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ket-qua-ios
+          cd /tmp/kq && git init -q -b ket-qua-${{ matrix.may }} && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Kết quả dựng" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ket-qua-${{ matrix.may }}
