@@ -299,6 +299,18 @@ function recents() { $('rec').innerHTML = index().map((f, i) => `<div class="it"
 $('rec').onclick = async e => { const b = e.target.closest('button'); if (!b) return; const f = index(); if ('s' in b.dataset) return sample(); if (b.dataset.d) { const x = f.splice(b.dataset.d, 1)[0]; store.set('files', f); try { await idb(s => s.delete(x.n)); } catch (_) {} return recents(); } const x = f[b.dataset.r]; try { const r = await idb(s => s.get(x.n)); if (!r) throw 0; load(r.buf, x.n); } catch (_) { toast('Không còn tệp này trong máy, hãy chọn lại.'); show('open'); } };
 $('pick').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) take(f); };
+// Nhận tệp do phím tắt (Shortcuts) chép vào bộ nhớ tạm dưới dạng Base64
+function fromText(s) {
+  const b = s.replace(/^data:[^,]*,/, '').replace(/\s+/g, ''); if (b.length < 40 || !/^[A-Za-z0-9+/]+=*$/.test(b)) return false;
+  let r; try { r = atob(b); } catch (_) { return false; }
+  if (!/^AC\d{4}/.test(r) && !/^(\xef\xbb\xbf)?\s*(0|999)\s|^AutoCAD Binary DXF/.test(r.slice(0, 40))) return false;
+  const u = new Uint8Array(r.length); for (let i = 0; i < u.length; i++) u[i] = r.charCodeAt(i);
+  const t = new Date(), z = n => String(n).padStart(2, '0'); load(u.buffer, `Bản vẽ nhận ${z(t.getHours())}.${z(t.getMinutes())} ngày ${z(t.getDate())}-${z(t.getMonth() + 1)}`, true); return true;
+}
+const noPaste = 'Bộ nhớ tạm chưa có bản vẽ. Hãy chia sẻ file DWG sang phím tắt trước, rồi bấm lại nút này.';
+$('paste').onclick = async () => { let s; try { s = await navigator.clipboard.readText(); } catch (_) { return toast('Chưa được phép đọc bộ nhớ tạm. Bấm lại nút này, rồi chọn Dán.'); } if (!fromText(s)) toast(noPaste); };
+document.addEventListener('paste', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; const f = e.clipboardData?.files?.[0]; if (f) take(f); else if (fromText(e.clipboardData?.getData('text') || '')) e.preventDefault(); });
+const byHash = () => { if (location.hash === '#dan') { recents(); show('open'); } }; addEventListener('hashchange', byHash);
 async function take(f) { try { const b = await f.arrayBuffer(); load(b, f.name, true); } catch (_) { toast('Không đọc được tệp. Nếu tệp ở iCloud, hãy tải về máy trước.'); } }
 stage.addEventListener('dragover', e => e.preventDefault()); stage.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) take(e.dataTransfer.files[0]); });
 const sample = () => load(new TextEncoder().encode(self.SAMPLE_DXF).buffer, 'Bản vẽ mẫu');
@@ -320,6 +332,6 @@ function load(buf, n, save) {
 }
 function go(i) { const k = doc.spaces.indexOf(sp); if (k >= 0) views[k] = V; sp = doc.spaces[i]; pts = []; sel = []; mark = null; document.querySelectorAll('#tabs button').forEach((b, j) => b.setAttribute('aria-pressed', i === j)); setTool(tool); if (views[i]) { V = views[i]; render(); } else fit(); }
 $('tabs').onclick = e => { const t = e.target.dataset.t; if (t) go(+t); };
-size(); sample(); if (index().length) { recents(); show('open'); }
+size(); sample(); if (index().length || location.hash === '#dan') { recents(); show('open'); }
 self.__cad = { get s() { return { doc, sp, V, pts, sel, front, job, cost, same: !!front.V && same(V, front.V) }; }, w2s, set(v) { V = v; render(); }, load, setTool, opt, render, lines, vpM };
 }
