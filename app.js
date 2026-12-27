@@ -321,7 +321,12 @@ const fromHash = () => {
   const m = location.hash.match(/^#(?:n=([^&]*)&)?f=/); if (!m) return false; let s = location.hash.slice(m[0].length); try { s = decodeURIComponent(s); } catch (_) {}
   const n = m[1] ? +decodeURIComponent(m[1]).replace(/\D/g, '') : 0; history.replaceState(null, '', location.pathname);
   // Thiếu ký tự nghĩa là địa chỉ đã bị cắt: không mở bản vẽ dở dang mà chuyển sang cách dán
-  if ((!n || n === s.length) && fromText(s)) setFull(store.get('full', true)); else receive(true);
+  s = s.replace(/\s+/g, ''); const L = s.length;
+  // Phím tắt có thể đếm cả dấu xuống dòng (mỗi 64 hoặc 76 ký tự), và iPhone có thể bỏ dấu "=" ở cuối
+  const full = l => n === l || [64, 76].some(w => [Math.floor((l - 1) / w), Math.ceil(l / w)].some(b => n === l + b || n === l + 2 * b));
+  const pad = (4 - L % 4) % 4, ok = !n || full(L) || (pad && pad < 3 && full(L + pad)); if (ok) s += '='.repeat(pad % 3);
+  const k = v => v.toLocaleString('vi-VN');
+  if (ok && fromText(s)) setFull(store.get('full', true)); else receive(true, !L ? 'Mã A: địa chỉ không kèm dữ liệu' + (n ? ` (cần ${k(n)} ký tự).` : '.') : ok ? `Mã B: dữ liệu ${k(L)} ký tự không phải DWG hoặc DXF.` : `Mã C: iPhone chỉ chuyển ${k(L)} trong ${k(n)} ký tự.`);
   return true;
 };
 // Ứng dụng iPhone gọi hàm này khi người dùng mở tệp từ Zalo, Tệp, Mail...
@@ -329,7 +334,7 @@ self.openNative = async (url, n) => { try { load(await (await fetch(url)).arrayB
 const noPaste = 'Bộ nhớ tạm chưa có bản vẽ. Hãy chia sẻ file DWG sang phím tắt trước, rồi bấm lại nút này.';
 $('guide').onclick = () => show('guide');
 // Màn hình nhận bản vẽ: iPhone chỉ cho đọc bộ nhớ tạm sau một lần chạm
-const receive = on => { $('recv').hidden = !on; if (on) show(); else if (location.hash === '#dan') history.replaceState(null, '', location.pathname); };
+const receive = (on, why) => { $('recv').hidden = !on; $('why').textContent = why || 'Mã D: phím tắt cũ, hoặc tệp lớn hơn 6 MB.'; if (on) show(); else if (location.hash === '#dan') history.replaceState(null, '', location.pathname); };
 let recvNo = 0; // chưa bấm Dán hai lần liền thì thoát màn hình này
 $('recv').onclick = async () => { let s; const F = store.get('full', true); try { s = await navigator.clipboard.readText(); } catch (_) { if (!recvNo++) return; s = ''; } recvNo = 0; receive(false); if (fromText(s)) setFull(F); else { toast(noPaste); if (!doc) sample(); recents(); show('open'); } };
 $('paste').onclick = async () => { let s; try { s = await navigator.clipboard.readText(); } catch (_) { return toast('Chưa được phép đọc bộ nhớ tạm. Bấm lại nút này, rồi chọn Dán.'); } if (!fromText(s)) toast(noPaste); };
