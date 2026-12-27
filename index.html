@@ -75,14 +75,11 @@ label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center
 <label class="f"><span>Hệ số đứng<small>Nhân vào ΔY khi đo, dùng cho trắc dọc có tỷ lệ đứng khác tỷ lệ ngang</small></span><input type="text" inputmode="decimal" id="o-ky" value="1"></label>
 <label class="f"><span>Bắt điểm<small>Đầu mút, giữa, tâm</small></span><select id="o-sn"><option value="1">Bật</option><option value="0">Tắt</option></select></label></div></section>
 <button id="recv" hidden><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><b>Chạm để mở bản vẽ</b><span>Nếu iPhone hiện chữ <b>Dán</b>, hãy chạm vào đó.</span></button>
-<section class="sheet" id="s-guide" hidden><div><h2>Mở thẳng từ Zalo</h2><button class="b" data-x>Đóng</button></div><div class="list" id="gd"><p>Tạo phím tắt này một lần trên iPhone:</p><ol>
-<li>Mở ứng dụng <b>Phím tắt</b>, bấm <b>+</b>, đặt tên <b>Mở bằng Linh_Tc</b>.</li>
-<li>Bấm nút <b>ⓘ</b>, bật <b>Hiển thị trong Trang chia sẻ</b>.</li>
-<li>Thêm tác vụ <b>Mã hóa Base64</b>.</li>
-<li>Thêm tác vụ <b>Sao chép vào bảng nhớ tạm</b>.</li>
-<li>Thêm tác vụ <b>Mở URL</b>, dán địa chỉ dưới đây vào ô URL.</li></ol>
-<button class="b p" id="gcopy" style="width:100%;min-height:48px">Sao chép địa chỉ</button><p id="gurl"></p>
-<p><b>Cách dùng:</b> trong Zalo, mở tệp, bấm <b>Chia sẻ</b>, chọn <b>Mở bằng Linh_Tc</b>, rồi chạm một lần để mở bản vẽ.</p>
+<section class="sheet" id="s-guide" hidden><div><h2>Mở thẳng từ Zalo</h2><button class="b" data-x>Đóng</button></div><div class="list" id="gd"><p>Cài phím tắt một lần trên iPhone, bằng Safari:</p><ol>
+<li>Tải <a href="Linh_Tc-2.shortcut" download style="color:var(--act);font-weight:600">phím tắt ghép sẵn</a> (chưa ký, chưa mở vội).</li>
+<li>Vào <a href="https://sign.shortcuty.app" target="_blank" rel="noopener" style="color:var(--act);font-weight:600">sign.shortcuty.app</a>, chọn tệp vừa tải, bấm <b>Ký phím tắt</b>, rồi tải bản đã ký.</li>
+<li>Mở bản đã ký, bấm <b>Thêm phím tắt</b>.</li></ol>
+<p><b>Cách dùng:</b> trong Zalo, mở tệp, bấm <b>Chia sẻ</b>, chọn <b>Linh_Tc-2</b>. Tệp quá lớn thì cần chạm thêm một lần để dán.</p>
 <p><b>Gửi cho đồng nghiệp:</b> trong ứng dụng Phím tắt, nhấn giữ phím tắt vừa tạo, chọn <b>Chia sẻ</b>, <b>Sao chép liên kết iCloud</b>. Người nhận chỉ cần bấm vào liên kết để thêm.</p></div></section>
 <section class="sheet" id="s-info" hidden><div><h2>Thông tin bản vẽ</h2><button class="b" data-x>Đóng</button></div><div class="list" id="inf"></div></section>
 <script src="sample.js"></script><script src="app.js"></script>

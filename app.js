@@ -317,12 +317,17 @@ function fromText(s) {
   const t = new Date(), z = n => String(n).padStart(2, '0'); load(u.buffer, `Bản vẽ nhận ${z(t.getHours())}.${z(t.getMinutes())} ngày ${z(t.getDate())}-${z(t.getMonth() + 1)}`, true); return true;
 }
 // Tệp gửi kèm ngay trong địa chỉ (#f=Base64), dùng cho phím tắt mở thẳng bản vẽ
-const fromHash = () => { if (!location.hash.startsWith('#f=')) return false; let s = location.hash.slice(3); try { s = decodeURIComponent(s); } catch (_) {} history.replaceState(null, '', location.pathname + '#dan'); if (fromText(s)) return true; receive(true); return true; };
+const fromHash = () => {
+  const m = location.hash.match(/^#(?:n=([^&]*)&)?f=/); if (!m) return false; let s = location.hash.slice(m[0].length); try { s = decodeURIComponent(s); } catch (_) {}
+  const n = m[1] ? +decodeURIComponent(m[1]).replace(/\D/g, '') : 0; history.replaceState(null, '', location.pathname);
+  // Thiếu ký tự nghĩa là địa chỉ đã bị cắt: không mở bản vẽ dở dang mà chuyển sang cách dán
+  if ((!n || n === s.length) && fromText(s)) setFull(store.get('full', true)); else receive(true);
+  return true;
+};
 // Ứng dụng iPhone gọi hàm này khi người dùng mở tệp từ Zalo, Tệp, Mail...
 self.openNative = async (url, n) => { try { load(await (await fetch(url)).arrayBuffer(), n, true); } catch (_) { toast('Không đọc được tệp ' + n); } };
 const noPaste = 'Bộ nhớ tạm chưa có bản vẽ. Hãy chia sẻ file DWG sang phím tắt trước, rồi bấm lại nút này.';
-const HOME = location.origin + location.pathname.replace(/index\.html$/, '') + '#dan'; $('gurl').textContent = HOME;
-$('guide').onclick = () => show('guide'); $('gcopy').onclick = async () => { try { await navigator.clipboard.writeText(HOME); toast('Đã sao chép địa chỉ'); $('gcopy').textContent = 'Đã sao chép'; } catch (_) { toast('Hãy nhấn giữ vào địa chỉ để sao chép.'); } };
+$('guide').onclick = () => show('guide');
 // Màn hình nhận bản vẽ: iPhone chỉ cho đọc bộ nhớ tạm sau một lần chạm
 const receive = on => { $('recv').hidden = !on; if (on) show(); else if (location.hash === '#dan') history.replaceState(null, '', location.pathname); };
 let recvNo = 0; // chưa bấm Dán hai lần liền thì thoát màn hình này
