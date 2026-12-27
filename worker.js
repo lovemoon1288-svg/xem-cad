@@ -1,10 +1,10 @@
 // Worker: đọc DWG/DXF bằng LibreDWG rồi "trải phẳng" thành các mảng hình học để vẽ nhanh trên canvas.
 importScripts('libredwg-glue.js', 'libredwg.js', 'libredwg-wasm.js');
 const post = (m, t) => self.postMessage(m, t || []);
-let lib;
+let lib, pending;
 
-async function loadLib() {
-  if (lib) return lib;
+const loadLib = () => pending ||= loadOnce();
+async function loadOnce() {
   const bin = Uint8Array.from(atob(self.DWG_WASM_GZ), c => c.charCodeAt(0));
   self.DWG_WASM_GZ = null;
   const raw = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -14,6 +14,7 @@ async function loadLib() {
 }
 
 self.onmessage = async e => {
+  if (e.data.warm) { try { await loadLib(); } catch (_) {} return; }
   try {
     post({ step: 'Đang nạp bộ đọc bản vẽ' });
     const l = await loadLib();

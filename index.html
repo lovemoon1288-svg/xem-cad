@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8">
-<title>Xem bản vẽ CAD</title>
+<title>Linh_Tc</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Xem CAD">
+<meta name="apple-mobile-web-app-title" content="Linh_Tc">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#00509e">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="logo-180.png">
+<link rel="icon" href="logo-192.png">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#14202b);--ink:light-dark(#0e1a24,#eef4f9);--dim:light-dark(#4d5d6b,#a5b5c3);--line:light-dark(#d5dde4,#2d3e4d);--soft:light-dark(#eaf1f8,#1f2f3e);--blue:#00509e;--act:light-dark(#00509e,#6db3f5);--red:#d8232a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -23,7 +23,7 @@ header{display:flex;align-items:center;gap:8px;color:#fff;padding:env(safe-area-
 h1{flex:1;margin:0;font-size:16px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}h1 small{display:block;font-size:13px;font-weight:400;opacity:.85;overflow:hidden;text-overflow:ellipsis}
 header button{padding:0 12px;font-weight:600}
 #stage{flex:1;position:relative;background:#000;touch-action:none;overflow:hidden}
-#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}#stage .lay{inset:auto;left:0;top:0;visibility:hidden;will-change:transform;pointer-events:none}#ov{z-index:2;touch-action:none}#fit,#toast,#wait{z-index:3}
 #tabs{display:flex;overflow-x:auto;background:var(--soft);scrollbar-width:none}#tabs button{flex:none;padding:0 16px;font-size:14px;color:var(--dim)}#tabs [aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:700}
 nav{display:grid;grid-template-columns:repeat(6,1fr);color:#fff;padding:0 env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
 nav button{padding:7px 0 6px;font-size:13px;line-height:1.2}nav svg{display:block;margin:0 auto 3px;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}nav [aria-pressed=true]{background:#fff;color:var(--blue);font-weight:700}
@@ -39,14 +39,14 @@ nav button{padding:7px 0 6px;font-size:13px;line-height:1.2}nav svg{display:bloc
 input[type=search],input[type=text],select{flex:none;width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:0 12px;font-size:16px;-webkit-user-select:text;user-select:text}
 label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}label.f small{display:block;color:var(--dim);font-size:13px}
 #wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#000c;color:#fff;padding:24px;gap:10px;font-weight:600}#wait i{width:44px;height:44px;margin:auto;border:4px solid #fff4;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
-#toast{position:absolute;left:16px;right:16px;top:12px;margin:auto;max-width:520px;background:#fff;color:#0e1a24;border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 4px 20px #0006;z-index:2}
+#toast{position:absolute;left:16px;right:16px;top:12px;margin:auto;max-width:520px;background:#fff;color:#0e1a24;border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 4px 20px #0006}
 #fit{position:absolute;right:12px;bottom:12px;background:#fff;color:var(--blue);border-radius:12px;width:48px;height:48px;padding:12px;box-shadow:0 2px 12px #0006}#fit svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2}
 /* Chạy từ màn hình chính: iPhone tính 100% thiếu phần thanh giờ, và làm mờ mép dưới thanh giờ */
 @media(display-mode:standalone){html,body{height:100vh}header{padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:2px}nav{padding-bottom:max(4px,calc(env(safe-area-inset-bottom,0px) - 12px))}}
 @media(prefers-reduced-motion:reduce){#wait i{animation-duration:4s}}
 </style></head><body>
-<header><h1 id="name">Xem bản vẽ CAD<small id="sub">Mở tệp DWG hoặc DXF</small></h1><button id="bInfo">Thông tin</button></header>
-<main id="stage"><canvas id="cv" aria-label="Bản vẽ"></canvas><canvas id="ov"></canvas><button id="fit" aria-label="Xem toàn bộ bản vẽ"><svg viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg></button><div id="toast" role="status" hidden></div><div id="wait" hidden><i></i><span id="wt"></span></div></main>
+<header><h1 id="name">Linh_Tc<small id="sub">Mở tệp DWG hoặc DXF</small></h1><button id="bInfo">Thông tin</button></header>
+<main id="stage"><canvas id="cv" class="lay" aria-label="Bản vẽ"></canvas><canvas id="cv2" class="lay"></canvas><canvas id="ov"></canvas><button id="fit" aria-label="Xem toàn bộ bản vẽ"><svg viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg></button><div id="toast" role="status" hidden></div><div id="wait" hidden><i></i><span id="wt"></span></div></main>
 <section id="panel" hidden><div class="row"><div class="seg" id="modes"></div></div><div id="big"></div><div id="det"></div><div class="row" style="margin-top:8px"><button class="b" id="undo">Bỏ điểm cuối</button><button class="b" id="clr">Xóa</button><button class="b" id="copy">Sao chép</button></div></section>
 <div id="tabs" role="toolbar" aria-label="Model và layout"></div>
 <nav aria-label="Công cụ">
