@@ -1,5 +1,5 @@
 // Worker: đọc DWG/DXF bằng LibreDWG rồi "trải phẳng" thành các mảng hình học để vẽ nhanh trên canvas.
-importScripts('libredwg-glue.js', 'libredwg.js', 'libredwg-wasm.js');
+importScripts('proxy.js', 'libredwg-glue.js', 'libredwg.js', 'libredwg-wasm.js');
 const post = (m, t) => self.postMessage(m, t || []);
 let lib, pending;
 
@@ -62,7 +62,7 @@ function aci(i) { // Bảng màu ACI; -1 = màu 7 (đen/trắng theo nền)
 
 function build(db, ver) {
   const T = db.tables, H = db.header || {}, miss = {}, xrefs = [];
-  const layers = (T.LAYER?.entries || []).map(l => ({ name: l.name, col: l.colorIndex > 0 && l.colorIndex < 256 ? aci(l.colorIndex) : l.colorIndex < 0 ? aci(-l.colorIndex) : l.color === 16777215 ? -1 : l.color ?? -1, on: !l.off && !(l.colorIndex < 0), fz: !!l.frozen, lt: l.lineType, n: 0 }));
+  const layers = (T.LAYER?.entries || []).map(l => ({ h: String(l.handle).toUpperCase(), name: l.name, col: l.colorIndex > 0 && l.colorIndex < 256 ? aci(l.colorIndex) : l.colorIndex < 0 ? aci(-l.colorIndex) : l.color === 16777215 ? -1 : l.color ?? -1, on: !l.off && !(l.colorIndex < 0), fz: !!l.frozen, lt: l.lineType, n: 0 }));
   const layIx = new Map(layers.map((l, i) => [l.name.toUpperCase(), i]));
   const layOf = n => { const k = (n || '0').toUpperCase(); let i = layIx.get(k); if (i === undefined) { i = layers.length; layers.push({ name: n || '0', col: -1, on: true, fz: false, lt: '', n: 0 }); layIx.set(k, i); } return i; };
   const L0 = layOf('0');
@@ -76,7 +76,10 @@ function build(db, ver) {
   }
   const recs = T.BLOCK_RECORD?.entries || [], byName = new Map(), byHandle = new Map();
   for (const r of recs) { byName.set((r.name || '').toUpperCase(), r); byHandle.set(String(r.handle).toUpperCase(), r); if (r.flags & 4 && r.name) xrefs.push(r.name); }
-  let total = 0;
+  let total = 0, prox = 0;
+  const pfont = f => { const k = 'PROXY ' + f.toUpperCase(); if (!styIx.has(k)) { styIx.set(k, styles.length); styles.push({ name: k, font: f + '|', wf: 1 }); } return k; };
+  // Khung nhìn "tổng" của mỗi layout chính là tờ giấy (tỷ lệ 1, tâm trùng nhau), không phải khung nhìn vào Model
+  const paperView = e => { const k = e.height / (e.viewHeight || 1), c = e.viewportCenter, d = e.displayCenter, t = e.targetPoint || { x: 0, y: 0 }, z = (e.height + e.width) * 1e-3; return Math.abs(k - 1) < 1e-3 && !t.x && !t.y && Math.abs(c.x - d.x) < z && Math.abs(c.y - d.y) < z; };
 
   function flat(rec, name) {
     const s = { name, pts: new Buf(Float64Array, 8192), kind: new Buf(Uint8Array), st: new Buf(Uint32Array), lay: new Buf(Uint16Array), pl: new Buf(Uint16Array), col: new Buf(Int32Array), lt: new Buf(Uint16Array), ls: new Buf(Float32Array), w: new Buf(Float32Array), ent: new Buf(Int32Array), aux: new Buf(Int32Array), bb: new Buf(Float64Array), snap: new Buf(Float64Array), ents: [], txt: [], pat: [], vps: [] };
@@ -204,8 +207,14 @@ function build(db, ver) {
           }
           if (o0 === null && ix >= 0 && ox !== null) s.pat[ix].forEach(d => { d[0] -= ox; d[1] -= oy; });
           end(); if (top) E.pat = e.patternName; break; }
-        case 'VIEWPORT': if (top && e.viewportId !== 1 && !(e.statusBitFlags & 131072) && e.width > 0 && e.viewHeight > 0) s.vps.push({ x: e.viewportCenter.x, y: e.viewportCenter.y, w: e.width, h: e.height, k: e.height / e.viewHeight, dx: e.displayCenter.x, dy: e.displayCenter.y, tx: e.targetPoint?.x || 0, ty: e.targetPoint?.y || 0, r: e.viewTwistAngle || 0 }); break;
+        case 'VIEWPORT': if (top && !paperView(e) && !(e.statusBitFlags & 131072) && e.width > 0 && e.viewHeight > 0) s.vps.push({ x: e.viewportCenter.x, y: e.viewportCenter.y, w: e.width, h: e.height, k: e.height / e.viewHeight, dx: e.displayCenter.x, dy: e.displayCenter.y, tx: e.targetPoint?.x || 0, ty: e.targetPoint?.y || 0, r: e.viewTwistAngle || 0, fz: (e.frozenLayerIds || []).map(h => layers.findIndex(l => l.h === String(h).toUpperCase())).filter(i => i >= 0), cb: String(e.clippingBoundaryId || '').toUpperCase() }); break;
         case 'WIPEOUT': case 'IMAGE': { const n = e.imageSize || { x: 1, y: 1 }, p = e.position, u = e.uPixel, v = e.vPixel; if (e.type === 'IMAGE') { face(m, c, [p, { x: p.x + u.x * n.x, y: p.y + u.y * n.x }, { x: p.x + u.x * n.x + v.x * n.y, y: p.y + u.y * n.x + v.y * n.y }, { x: p.x + v.x * n.y, y: p.y + v.y * n.y }]); miss['Ảnh chèn (chỉ vẽ khung)'] = (miss['Ảnh chèn (chỉ vẽ khung)'] || 0) + 1; } break; }
+        case 'ACAD_PROXY_ENTITY': { // Đối tượng riêng (ADS Civil...): vẽ theo hình đại diện nếu tệp có lưu
+          let g = e.graphicsBytes; if (!g && e.graphicsData) { const x = e.graphicsData; g = new Uint8Array(x.length >> 1); for (let i = 0; i < g.length; i++) g[i] = parseInt(x.substr(i * 2, 2), 16); }
+          const nm = 'Đối tượng riêng ' + (e.originalDxfName || 'không rõ tên'), q = g && depth < 24 ? decodeProxy(g, layers.map(l => l.name), pfont) : [];
+          if (top) E.b = e.originalDxfName;
+          if (!q.length) { miss[nm] = (miss[nm] || 0) + 1; break; }
+          prox++; for (const k of q) ent(k, k.m ? mul(m, k.m) : m, c, depth + 1); break; }
         default: { const VN = { ACAD_PROXY_ENTITY: 'Đối tượng riêng của phần mềm khác', '3DSOLID': 'Khối 3D', REGION: 'Region', OLE2FRAME: 'Đối tượng OLE', TOLERANCE: 'Dung sai' }; const k = VN[e.type] || e.type; miss[k] = (miss[k] || 0) + 1; }
       }
     }
@@ -213,7 +222,9 @@ function build(db, ver) {
     s.st.push(s.pts.n);
     for (const k in s) if (s[k] instanceof Buf) s[k] = s[k].done();
     s.ox = ox || 0; s.oy = oy;
-    for (const v of s.vps) { v.x -= s.ox; v.y -= s.oy; }
+    for (const v of s.vps) { // Đưa về gốc nội bộ; khung nhìn cắt theo đường bao bất kỳ thì lấy hình của đường bao đó
+      v.x -= s.ox; v.y -= s.oy; const k = v.cb && v.cb !== '0' ? s.ents.findIndex(e => String(e.h).toUpperCase() === v.cb) : -1, i = k < 0 ? -1 : s.ent.indexOf(k); if (i >= 0 && s.kind[i] === 0) v.clip = s.pts.slice(s.st[i], s.st[i + 1]);
+    }
     return s;
   }
 
@@ -221,5 +232,5 @@ function build(db, ver) {
   const model = byName.get('*MODEL_SPACE') || recs[0]; if (!model) throw Error('Bản vẽ không có Model space.');
   spaces.push(flat(model, 'Model')); used.add(model.handle);
   for (const l of [...(db.objects.LAYOUT || [])].sort((a, b) => a.tabOrder - b.tabOrder)) { const r = byHandle.get(String(l.paperSpaceTableId).toUpperCase()); if (r && !used.has(r.handle) && r.entities?.length) { used.add(r.handle); const s = flat(r, l.layoutName); if (s.kind.length || s.vps.length) spaces.push(s); } }
-  return { spaces, layers, styles, lts, miss, xrefs, ver, cut: total > MAXP };
+  return { prox, spaces, layers, styles, lts, miss, xrefs, ver, cut: total > MAXP };
 }

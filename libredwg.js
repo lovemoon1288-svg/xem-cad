@@ -1442,7 +1442,9 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
           if (libredwg.dwg_object_get_dxfname(object_ptr) === "SURFACE" || this.getOriginalDxfName(libredwg.dwg_object_get_type(object_ptr)) === "SURFACE") {
             return this.convertSurface(entity_tio, commonAttrs, object_ptr);
           }
-          this.unknownEntityCount++;
+          // Sửa đổi so với bản gốc: trả về hình đại diện của đối tượng riêng thay vì chỉ đếm
+          const pg = libredwg.dwg_entity_get_preview(object_ptr);
+          return { type: "ACAD_PROXY_ENTITY", ...commonAttrs, originalDxfName: libredwg.dwg_object_get_dxfname(object_ptr) || this.getOriginalDxfName(libredwg.dwg_object_get_type(object_ptr)), graphicsBytes: pg && pg.length ? pg.slice() : void 0 };
         }
       }
       return void 0;
@@ -3399,7 +3401,7 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
       const backClipZ = libredwg.dwg_dynapi_entity_data(entity, "back_clip_z");
       const viewHeight = libredwg.dwg_dynapi_entity_data(entity, "VIEWSIZE");
       const snapAngle = libredwg.dwg_dynapi_entity_data(entity, "SNAPANG");
-      const viewTwistAngle = libredwg.dwg_dynapi_entity_data(entity, "twist_angle");
+      const viewTwistAngle = libredwg.dwg_dynapi_entity_data(entity, "VIEWTWIST");
       const circleZoomPercent = libredwg.dwg_dynapi_entity_data(entity, "circle_zoom");
       const numFrozenLayers = libredwg.dwg_dynapi_entity_data(
         entity,
