@@ -43,6 +43,8 @@ label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center
 #fit{position:absolute;right:12px;bottom:12px;background:#fff;color:var(--blue);border-radius:12px;width:48px;height:48px;padding:12px;box-shadow:0 2px 12px #0006}#fit svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2}
 /* Chạy từ màn hình chính: iPhone tính 100% thiếu phần thanh giờ, và làm mờ mép dưới thanh giờ */
 @media(display-mode:standalone){html,body{height:100vh}header{padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:2px}nav{padding-bottom:max(4px,calc(env(safe-area-inset-bottom,0px) - 12px))}}
+#recv{position:fixed;inset:0;z-index:6;width:100%;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;background:var(--blue);color:#fff;font-size:16px}#recv>b{font-size:28px;line-height:1.2}#recv svg{width:88px;height:88px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#gd ol{padding-left:22px;margin:8px 0}#gd li{padding:5px 0}#gurl{font-size:14px;color:var(--dim);overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 @media(prefers-reduced-motion:reduce){#wait i{animation-duration:4s}}
 </style></head><body>
 <header><h1 id="name">Linh_Tc<small id="sub">Mở tệp DWG hoặc DXF</small></h1><button id="bInfo">Thông tin</button></header>
@@ -58,7 +60,7 @@ label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center
 <button data-n="set"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Cài đặt</button></nav>
 <div id="shade" hidden></div>
 <section class="sheet" id="s-open" hidden><div><h2>Mở bản vẽ</h2><button class="b" data-x>Đóng</button></div>
-<button class="b p" id="pick" style="width:100%;min-height:52px;margin:6px 0">Chọn tệp DWG hoặc DXF</button><button class="b" id="paste" style="width:100%;min-height:52px;margin:0 0 6px">Dán bản vẽ từ phím tắt</button><input type="file" id="file" hidden>
+<button class="b p" id="pick" style="width:100%;min-height:52px;margin:6px 0">Chọn tệp DWG hoặc DXF</button><button class="b" id="paste" style="width:100%;min-height:52px;margin:0 0 6px">Dán bản vẽ từ phím tắt</button><button class="it" id="guide" style="color:var(--act);font-weight:600"><span>Mở thẳng bản vẽ từ Zalo<small>Cài phím tắt một lần, miễn phí</small></span></button><input type="file" id="file" hidden>
 <p style="font-size:14px;color:var(--dim);margin:6px 0">Tệp được xử lý ngay trên máy, không tải lên đâu cả. Các tệp gần đây lưu trong ứng dụng này. <b id="off">Đang lưu ứng dụng vào máy để dùng ngoại tuyến.</b></p><div class="list" id="rec"></div></section>
 <section class="sheet" id="s-lay" hidden><div><h2>Lớp</h2><button class="b" data-x>Đóng</button></div><input type="search" id="lq" placeholder="Tìm tên lớp"><div class="row" style="margin:8px 0"><button class="b" id="lon">Bật hết</button><button class="b" id="loff">Tắt hết</button><button class="b" id="lres">Như bản vẽ</button></div><div class="list" id="ll"></div></section>
 <section class="sheet" id="s-find" hidden style="height:70%"><div><h2>Tìm chữ</h2><button class="b" data-x>Đóng</button></div><input type="search" id="fq" placeholder="Tên cọc, lý trình, ghi chú"><div class="list" id="fl"></div></section>
@@ -69,6 +71,16 @@ label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center
 <label class="f"><span>Hệ số ngang<small>Nhân vào ΔX khi đo</small></span><input type="text" inputmode="decimal" id="o-kx" value="1"></label>
 <label class="f"><span>Hệ số đứng<small>Nhân vào ΔY khi đo, dùng cho trắc dọc có tỷ lệ đứng khác tỷ lệ ngang</small></span><input type="text" inputmode="decimal" id="o-ky" value="1"></label>
 <label class="f"><span>Bắt điểm<small>Đầu mút, giữa, tâm</small></span><select id="o-sn"><option value="1">Bật</option><option value="0">Tắt</option></select></label></div></section>
+<button id="recv" hidden><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><b>Chạm để mở bản vẽ</b><span>Nếu iPhone hiện chữ <b>Dán</b>, hãy chạm vào đó.</span></button>
+<section class="sheet" id="s-guide" hidden><div><h2>Mở thẳng từ Zalo</h2><button class="b" data-x>Đóng</button></div><div class="list" id="gd"><p>Tạo phím tắt này một lần trên iPhone:</p><ol>
+<li>Mở ứng dụng <b>Phím tắt</b>, bấm <b>+</b>, đặt tên <b>Mở bằng Linh_Tc</b>.</li>
+<li>Bấm nút <b>ⓘ</b>, bật <b>Hiển thị trong Trang chia sẻ</b>.</li>
+<li>Thêm tác vụ <b>Mã hóa Base64</b>.</li>
+<li>Thêm tác vụ <b>Sao chép vào bảng nhớ tạm</b>.</li>
+<li>Thêm tác vụ <b>Mở URL</b>, dán địa chỉ dưới đây vào ô URL.</li></ol>
+<button class="b p" id="gcopy" style="width:100%;min-height:48px">Sao chép địa chỉ</button><p id="gurl"></p>
+<p><b>Cách dùng:</b> trong Zalo, mở tệp, bấm <b>Chia sẻ</b>, chọn <b>Mở bằng Linh_Tc</b>, rồi chạm một lần để mở bản vẽ.</p>
+<p><b>Gửi cho đồng nghiệp:</b> trong ứng dụng Phím tắt, nhấn giữ phím tắt vừa tạo, chọn <b>Chia sẻ</b>, <b>Sao chép liên kết iCloud</b>. Người nhận chỉ cần bấm vào liên kết để thêm.</p></div></section>
 <section class="sheet" id="s-info" hidden><div><h2>Thông tin bản vẽ</h2><button class="b" data-x>Đóng</button></div><div class="list" id="inf"></div></section>
 <script src="sample.js"></script><script src="app.js"></script>
 <script>
