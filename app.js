@@ -253,8 +253,17 @@ function fit() { if (!sp) return; const B = sp.bb, xs = [], ys = [], st = Math.m
   if (!(a <= c)) return; // Bỏ qua vài đối tượng rác nằm rất xa phần chính
   if (xs.length > 40) { xs.sort((p, q) => p - q); ys.sort((p, q) => p - q); const f = (v, q) => v[Math.floor(q * (v.length - 1))], x0 = f(xs, .02), x1 = f(xs, .98), y0 = f(ys, .02), y1 = f(ys, .98), s = Math.max(x1 - x0, y1 - y0); if (s > 0 && Math.max(c - a, d - b) > 25 * s) { a = x0 - s * .1; c = x1 + s * .1; b = y0 - s * .1; d = y1 + s * .1; toast('Có đối tượng nằm rất xa phần chính của bản vẽ, đã bỏ qua khi căn khung nhìn.'); } }
   sp.ext = [a, b, c, d];
-  V = { x: (a + c) / 2, y: (b + d) / 2, k: Math.min(W / (c - a || 1), H / (d - b || 1)) * .94 }; render(); }
+  V = { x: (a + c) / 2, y: (b + d) / 2, k: Math.min(W / (c - a || 1), H / (d - b || 1)) * .94 }; FV = { ...V }; render(); }
 $('fit').onclick = fit;
+let FV = null; // khung nhìn "vừa màn hình" gần nhất
+function setFull(on, tapped) { // iPhone không cho web ẩn thanh Safari; Android, iPad và máy tính thì ẩn được
+  const was = FV && same(V, FV); document.body.classList.toggle('full', on); $('full').setAttribute('aria-pressed', on); $('full').setAttribute('aria-label', on ? 'Thoát toàn màn hình' : 'Toàn màn hình');
+  document.querySelector('meta[name=theme-color]').content = on ? '#000000' : '#00509e';
+  if (tapped) { store.set('full', on); const d = document.documentElement; try { if (on) d.requestFullscreen?.()?.catch?.(() => {}); else if (document.fullscreenElement) document.exitFullscreen(); } catch (_) {} }
+  size(); if (was) fit();
+}
+$('full').onclick = () => setFull(!document.body.classList.contains('full'), true);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('full')) setFull(false); });
 function size() { const r = stage.getBoundingClientRect(); if (!r.width || !r.height) return; const nd = Math.min(devicePixelRatio || 1, 2.5), w = Math.round(r.width * nd), h = Math.round(r.height * nd); W = r.width; H = r.height; D = nd; if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; ovd = true; place(front); over(); render(); } else over(); }
 const ro = new ResizeObserver(size); ro.observe(stage);
 
@@ -279,7 +288,7 @@ for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, 
 
 // ---------- Bảng nổi ----------
 let sheet = null; const show = id => { if (sheet) sheet.hidden = true; sheet = id ? $('s-' + id) : null; if (sheet) sheet.hidden = false; $('shade').hidden = !sheet; };
-$('shade').onclick = () => show(); document.addEventListener('click', e => { if (e.target.closest('[data-x]')) show(); }); document.addEventListener('keydown', e => { if (e.key === 'Escape') show(); });
+$('shade').onclick = () => show(); document.addEventListener('click', e => { if (e.target.closest('[data-x]')) show(); }); document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!sheet && document.body.classList.contains('full')) setFull(false, true); show(); } });
 let tt; function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 5000); }
 document.querySelector('nav').onclick = e => { const n = e.target.closest('button')?.dataset.n; if (!n) return; if (n === 'mea' || n === 'sel') { pts = []; return setTool(tool === n ? '' : n); } if (n === 'open') recents(); if (n === 'lay') { $('lq').value = ''; layers(); } if (n === 'find') find(); show(n); };
 function layers() { if (!doc) return; const q = $('lq').value.toLowerCase(); $('ll').innerHTML = doc.layers.map((l, i) => ({ l, i })).filter(({ l }) => l.name.toLowerCase().includes(q)).sort((a, b) => a.l.name.localeCompare(b.l.name, 'vi', { numeric: true })).map(({ l, i }) => `<label class="it"><i class="sw" style="background:${l.col < 0 ? '#888' : css(l.col)}"></i><span>${esc(l.name)}<small>${l.n.toLocaleString('vi-VN')} nét</small></span><input type="checkbox" data-l="${i}" ${l.on && !l.fz ? 'checked' : ''}></label>`).join('') || '<p>Không có lớp nào khớp.</p>'; }
@@ -317,7 +326,7 @@ $('guide').onclick = () => show('guide'); $('gcopy').onclick = async () => { try
 // Màn hình nhận bản vẽ: iPhone chỉ cho đọc bộ nhớ tạm sau một lần chạm
 const receive = on => { $('recv').hidden = !on; if (on) show(); else if (location.hash === '#dan') history.replaceState(null, '', location.pathname); };
 let recvNo = 0; // chưa bấm Dán hai lần liền thì thoát màn hình này
-$('recv').onclick = async () => { let s; try { s = await navigator.clipboard.readText(); } catch (_) { if (!recvNo++) return; s = ''; } recvNo = 0; receive(false); if (!fromText(s)) { toast(noPaste); if (!doc) sample(); recents(); show('open'); } };
+$('recv').onclick = async () => { let s; const F = store.get('full', true); try { s = await navigator.clipboard.readText(); } catch (_) { if (!recvNo++) return; s = ''; } recvNo = 0; receive(false); if (fromText(s)) setFull(F); else { toast(noPaste); if (!doc) sample(); recents(); show('open'); } };
 $('paste').onclick = async () => { let s; try { s = await navigator.clipboard.readText(); } catch (_) { return toast('Chưa được phép đọc bộ nhớ tạm. Bấm lại nút này, rồi chọn Dán.'); } if (!fromText(s)) toast(noPaste); };
 document.addEventListener('paste', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; const f = e.clipboardData?.files?.[0]; if (f) take(f); else if (fromText(e.clipboardData?.getData('text') || '')) e.preventDefault(); });
 const byHash = () => { if (fromHash()) return; if (location.hash === '#dan') receive(true); }; addEventListener('hashchange', byHash);
@@ -342,7 +351,7 @@ function load(buf, n, save) {
 }
 function go(i) { const k = doc.spaces.indexOf(sp); if (k >= 0) views[k] = V; sp = doc.spaces[i]; pts = []; sel = []; mark = null; document.querySelectorAll('#tabs button').forEach((b, j) => b.setAttribute('aria-pressed', i === j)); setTool(tool); if (views[i]) { V = views[i]; render(); } else fit(); }
 $('tabs').onclick = e => { const t = e.target.dataset.t; if (t) go(+t); };
-size();
+if (store.get('full', false)) setFull(true); size();
 if (self.NATIVE) { const n = self.webkit?.messageHandlers?.ready; $('paste').hidden = $('guide').hidden = true; $('off').textContent = 'Ứng dụng chạy được khi không có mạng.'; if (!self.HAS_FILE) sample(); n?.postMessage('ready'); }
 else if (location.hash === '#dan') { receive(true); prep(); }
 else if (!fromHash()) { sample(); if (index().length) { recents(); show('open'); } }
