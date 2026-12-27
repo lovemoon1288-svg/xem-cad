@@ -5,7 +5,7 @@ on:
 permissions: {contents: write}
 jobs:
   ios:
-    strategy: {fail-fast: false, matrix: {may: [macos-26-intel, macos-15]}}
+    strategy: {fail-fast: false, matrix: {may: [macos-26-intel, macos-26]}}
     runs-on: ${{ matrix.may }}
     timeout-minutes: 40
     steps:
@@ -21,6 +21,11 @@ jobs:
           xcodebuild -project LinhTc.xcodeproj -scheme LinhTc -configuration Release -sdk iphoneos -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build | tail -30
           mkdir -p out/Payload && cp -R dd/Build/Products/Release-iphoneos/LinhTc.app out/Payload/
           cd out && zip -qry LinhTc.ipa Payload && ls -l LinhTc.ipa
+      - name: Ký phím tắt
+        continue-on-error: true
+        run: |
+          cd ios && python3 phimtat.py
+          perl -e 'alarm 120; exec @ARGV' shortcuts sign --mode anyone --input "out/Mo bang Linh_Tc.shortcut" --output "out/Mo-bang-Linh_Tc.shortcut" && ls -l out
       - name: Chạy thử trên iPhone giả lập
         run: |
           set -o pipefail; cd ios
@@ -29,13 +34,18 @@ jobs:
           xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
           xcrun simctl install $ID ds/Build/Products/Release-iphonesimulator/LinhTc.app
           curl -sL -o /tmp/thu.DWG https://raw.githubusercontent.com/LibreDWG/libredwg/master/test/test-data/example_2018.dwg
-          xcrun simctl launch $ID vn.linhtc.xemcad; sleep 25; xcrun simctl io $ID screenshot out/1-mo-ung-dung.png
-          D=$(xcrun simctl get_app_container $ID vn.linhtc.xemcad data)/Documents; mkdir -p "$D"; cp /tmp/thu.DWG "$D/"
-          xcrun simctl openurl $ID "file://$D/thu.DWG" || true; sleep 15; xcrun simctl io $ID screenshot out/2-mo-file.png
-          xcrun simctl terminate $ID vn.linhtc.xemcad; sleep 2
-          xcrun simctl openurl $ID "file://$D/thu.DWG" || true; sleep 25; xcrun simctl io $ID screenshot out/3-mo-file-khi-dang-tat.png
+          curl -sL -o /tmp/thu2.dwg https://raw.githubusercontent.com/LibreDWG/libredwg/master/test/test-data/sample_2018.dwg
+          CH() { xcrun simctl io $ID screenshot "out/$1.png"; }
+          xcrun simctl launch $ID vn.linhtc.xemcad; sleep 45; CH 1-mo-ung-dung
+          D=$(xcrun simctl get_app_container $ID vn.linhtc.xemcad data)/Documents; mkdir -p "$D"; cp /tmp/thu.DWG "$D/"; cp /tmp/thu2.dwg "$D/"
+          xcrun simctl openurl $ID "file://$D/thu.DWG" || true; sleep 20; CH 2a-dang-mo-20s; sleep 40; CH 2b-dang-mo-60s
+          xcrun simctl openurl $ID "file://$D/thu2.dwg" || true; sleep 45; CH 3-file-thu-hai
+          xcrun simctl terminate $ID vn.linhtc.xemcad; sleep 5
+          xcrun simctl openurl $ID "file://$D/thu.DWG" || true; sleep 60; CH 4-khi-dang-tat
+          xcrun simctl spawn $ID log show --last 6m --style compact --predicate 'process == "LinhTc" AND eventMessage CONTAINS "LINHTC"' | tail -40 || true
+          ls "$D"
       - name: Lưu kết quả
         if: always()
         run: |
-          mkdir -p /tmp/kq && cp ios/out/*.png ios/out/*.ipa /tmp/kq/ || true
+          mkdir -p /tmp/kq && cp ios/out/*.png ios/out/*.ipa ios/out/*.shortcut /tmp/kq/ || true
           cd /tmp/kq && git init -q -b ket-qua-${{ matrix.may }} && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Kết quả dựng" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ket-qua-${{ matrix.may }}

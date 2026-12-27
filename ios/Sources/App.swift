@@ -38,6 +38,7 @@ final class WebController: UIViewController, WKURLSchemeHandler, WKScriptMessage
 
     // Đọc file ngay khi được giao, vì quyền truy cập chỉ có trong lúc này
     func open(_ url: URL) {
+        NSLog("LINHTC open %@ ready=%d", url.lastPathComponent, ready ? 1 : 0)
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         var err: NSError?
@@ -53,7 +54,7 @@ final class WebController: UIViewController, WKURLSchemeHandler, WKScriptMessage
         guard ready, let p = pending else { return }
         count += 1
         let arg = String(data: try! JSONSerialization.data(withJSONObject: ["linhtc://app/incoming/\(count)", p.name]), encoding: .utf8)!
-        view_.evaluateJavaScript("openNative(...\(arg)); 0", completionHandler: nil)
+        view_.evaluateJavaScript("openNative(...\(arg)); 0", completionHandler: { _, e in NSLog("LINHTC giao %@ %@", p.name, e?.localizedDescription ?? "ok") })
     }
 
     override func viewDidLoad() {
