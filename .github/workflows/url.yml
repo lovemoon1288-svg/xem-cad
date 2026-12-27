@@ -3,9 +3,9 @@ on: {push: {branches: [thu-url]}}
 permissions: {contents: write}
 jobs:
   do:
-    strategy: {fail-fast: false, matrix: {may: [macos-26-intel, macos-26, macos-15]}}
+    strategy: {fail-fast: false, matrix: {may: [macos-26-intel, macos-15-intel, macos-26, macos-15]}}
     runs-on: ${{ matrix.may }}
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: |
