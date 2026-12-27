@@ -307,10 +307,14 @@ function fromText(s) {
   const u = new Uint8Array(r.length); for (let i = 0; i < u.length; i++) u[i] = r.charCodeAt(i);
   const t = new Date(), z = n => String(n).padStart(2, '0'); load(u.buffer, `Bản vẽ nhận ${z(t.getHours())}.${z(t.getMinutes())} ngày ${z(t.getDate())}-${z(t.getMonth() + 1)}`, true); return true;
 }
+// Tệp gửi kèm ngay trong địa chỉ (#f=Base64), dùng cho phím tắt mở thẳng bản vẽ
+const fromHash = () => { if (!location.hash.startsWith('#f=')) return false; let s = location.hash.slice(3); try { s = decodeURIComponent(s); } catch (_) {} history.replaceState(null, '', location.pathname + '#dan'); if (fromText(s)) return true; toast('Tệp gửi kèm địa chỉ bị thiếu. Bấm "Dán bản vẽ từ phím tắt" để mở.'); return false; };
+// Ứng dụng iPhone gọi hàm này khi người dùng mở tệp từ Zalo, Tệp, Mail...
+self.openNative = async (url, n) => { try { load(await (await fetch(url)).arrayBuffer(), n, true); } catch (_) { toast('Không đọc được tệp ' + n); } };
 const noPaste = 'Bộ nhớ tạm chưa có bản vẽ. Hãy chia sẻ file DWG sang phím tắt trước, rồi bấm lại nút này.';
 $('paste').onclick = async () => { let s; try { s = await navigator.clipboard.readText(); } catch (_) { return toast('Chưa được phép đọc bộ nhớ tạm. Bấm lại nút này, rồi chọn Dán.'); } if (!fromText(s)) toast(noPaste); };
 document.addEventListener('paste', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; const f = e.clipboardData?.files?.[0]; if (f) take(f); else if (fromText(e.clipboardData?.getData('text') || '')) e.preventDefault(); });
-const byHash = () => { if (location.hash === '#dan') { recents(); show('open'); } }; addEventListener('hashchange', byHash);
+const byHash = () => { if (fromHash()) return; if (location.hash === '#dan') { recents(); show('open'); } }; addEventListener('hashchange', byHash);
 async function take(f) { try { const b = await f.arrayBuffer(); load(b, f.name, true); } catch (_) { toast('Không đọc được tệp. Nếu tệp ở iCloud, hãy tải về máy trước.'); } }
 stage.addEventListener('dragover', e => e.preventDefault()); stage.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) take(e.dataTransfer.files[0]); });
 const sample = () => load(new TextEncoder().encode(self.SAMPLE_DXF).buffer, 'Bản vẽ mẫu');
@@ -332,6 +336,8 @@ function load(buf, n, save) {
 }
 function go(i) { const k = doc.spaces.indexOf(sp); if (k >= 0) views[k] = V; sp = doc.spaces[i]; pts = []; sel = []; mark = null; document.querySelectorAll('#tabs button').forEach((b, j) => b.setAttribute('aria-pressed', i === j)); setTool(tool); if (views[i]) { V = views[i]; render(); } else fit(); }
 $('tabs').onclick = e => { const t = e.target.dataset.t; if (t) go(+t); };
-size(); sample(); if (index().length || location.hash === '#dan') { recents(); show('open'); }
+size();
+if (self.NATIVE) { const n = self.webkit?.messageHandlers?.ready; $('paste').hidden = true; $('off').textContent = 'Ứng dụng chạy được khi không có mạng.'; if (!self.HAS_FILE) sample(); n?.postMessage('ready'); }
+else if (!fromHash()) { sample(); if (index().length || location.hash === '#dan') { recents(); show('open'); } }
 self.__cad = { get s() { return { doc, sp, V, pts, sel, front, job, cost, same: !!front.V && same(V, front.V) }; }, w2s, set(v) { V = v; render(); }, load, setTool, opt, render, lines, vpM };
 }

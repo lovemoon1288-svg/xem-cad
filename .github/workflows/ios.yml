@@ -1,0 +1,38 @@
+name: Dựng ứng dụng iPhone
+on:
+  push: {branches: [ios]}
+  workflow_dispatch:
+permissions: {contents: write}
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dựng
+        run: |
+          brew install xcodegen >/dev/null
+          mkdir -p ios/web && cp *.html *.js *.png *.webmanifest ios/web/
+          cd ios && xcodegen
+          xcodebuild -version
+          xcodebuild -project LinhTc.xcodeproj -scheme LinhTc -configuration Release -sdk iphoneos -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build | tail -30
+          mkdir -p out/Payload && cp -R dd/Build/Products/Release-iphoneos/LinhTc.app out/Payload/
+          cd out && zip -qry LinhTc.ipa Payload && ls -l LinhTc.ipa
+      - name: Chạy thử trên iPhone giả lập
+        run: |
+          cd ios
+          xcodebuild -project LinhTc.xcodeproj -scheme LinhTc -configuration Release -sdk iphonesimulator -derivedDataPath ds CODE_SIGNING_ALLOWED=NO build | tail -5
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k,v in sorted(d.items()) if 'iOS' in k for x in v if 'iPhone' in x['name']][-1])")
+          xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
+          xcrun simctl install $ID ds/Build/Products/Release-iphonesimulator/LinhTc.app
+          curl -sL -o /tmp/thu.DWG https://raw.githubusercontent.com/LibreDWG/libredwg/master/test/test-data/example_2018.dwg
+          xcrun simctl launch $ID vn.linhtc.xemcad; sleep 25; xcrun simctl io $ID screenshot out/1-mo-ung-dung.png
+          D=$(xcrun simctl get_app_container $ID vn.linhtc.xemcad data)/Documents; mkdir -p "$D"; cp /tmp/thu.DWG "$D/"
+          xcrun simctl openurl $ID "file://$D/thu.DWG" || true; sleep 15; xcrun simctl io $ID screenshot out/2-mo-file.png
+          xcrun simctl terminate $ID vn.linhtc.xemcad; sleep 2
+          xcrun simctl openurl $ID "file://$D/thu.DWG" || true; sleep 25; xcrun simctl io $ID screenshot out/3-mo-file-khi-dang-tat.png
+      - name: Lưu kết quả
+        if: always()
+        run: |
+          mkdir -p /tmp/kq && cp ios/out/*.png ios/out/*.ipa /tmp/kq/ || true
+          cd /tmp/kq && git init -q -b ket-qua-ios && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Kết quả dựng" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ket-qua-ios

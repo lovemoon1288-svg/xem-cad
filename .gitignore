@@ -1,0 +1,6 @@
+ios/web/
+ios/dd/
+ios/ds/
+ios/out/
+ios/*.xcodeproj
+ios/Info.plist

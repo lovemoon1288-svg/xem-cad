@@ -1,0 +1,35 @@
+name: LinhTc
+options: {bundleIdPrefix: vn.linhtc, deploymentTarget: {iOS: "16.4"}}
+targets:
+  LinhTc:
+    type: application
+    platform: iOS
+    sources: [Sources, Assets.xcassets, {path: web, type: folder}]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: vn.linhtc.xemcad
+        PRODUCT_NAME: LinhTc
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Linh_Tc
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: vi
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UIApplicationSceneManifest: {UIApplicationSupportsMultipleScenes: false}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        "UISupportedInterfaceOrientations~ipad": [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - {CFBundleTypeName: Bản vẽ CAD, CFBundleTypeRole: Viewer, LSHandlerRank: Default, LSItemContentTypes: [com.autodesk.dwg, com.autodesk.dxf]}
+        UTImportedTypeDeclarations:
+          - {UTTypeIdentifier: com.autodesk.dwg, UTTypeDescription: Bản vẽ DWG, UTTypeConformsTo: [public.data, public.content], UTTypeTagSpecification: {public.filename-extension: [dwg], public.mime-type: [image/vnd.dwg, application/acad, application/dwg, application/x-dwg]}}
+          - {UTTypeIdentifier: com.autodesk.dxf, UTTypeDescription: Bản vẽ DXF, UTTypeConformsTo: [public.data, public.content], UTTypeTagSpecification: {public.filename-extension: [dxf], public.mime-type: [image/vnd.dxf, application/dxf]}}
