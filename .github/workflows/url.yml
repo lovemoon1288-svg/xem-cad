@@ -1,0 +1,26 @@
+name: Đo độ dài địa chỉ
+on: {push: {branches: [thu-url]}}
+permissions: {contents: write}
+jobs:
+  do:
+    strategy: {fail-fast: false, matrix: {may: [macos-26-intel, macos-26, macos-15]}}
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sLo /tmp/x.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -qo /tmp/x.zip -d /tmp/x
+          mkdir -p /tmp/w /tmp/kq; cat > /tmp/w/t.html <<'H'
+          <h1 id=a></h1><script>function f(){const l=location.hash.length;a.textContent=new URLSearchParams(location.search).get('n')+' -> '+l;fetch('/nhan?yeucau='+new URLSearchParams(location.search).get('n')+'&nhan='+l+'&cuoi='+location.hash.slice(-4))}f()</script>
+          H
+          (cd /tmp/w && python3 -u -m http.server 8000 > /tmp/kq/web.txt 2>&1 &)
+          cd thu && /tmp/x/xcodegen/bin/xcodegen && xcodebuild -project Thu.xcodeproj -scheme Thu -configuration Release -sdk iphonesimulator -derivedDataPath ds CODE_SIGNING_ALLOWED=NO build | tail -3
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k,v in sorted(d.items()) if 'iOS' in k for x in v if 'iPhone' in x['name']][-1])")
+          xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b | tail -1
+          xcrun simctl install $ID ds/Build/Products/Release-iphonesimulator/Thu.app
+          for n in 1000 60000 100000 500000 1000000 1900000 2200000 4000000 8000000 16000000 32000000; do
+            xcrun simctl terminate $ID vn.linhtc.thu 2>/dev/null; xcrun simctl launch $ID vn.linhtc.thu -n $n; sleep 28; xcrun simctl io $ID screenshot /tmp/kq/$n.png
+          done
+          xcrun simctl spawn $ID log show --last 12m --style compact --predicate 'process == "Thu" AND eventMessage CONTAINS "DOURL"' > /tmp/kq/log.txt || true
+      - if: always()
+        run: cd /tmp/kq && git init -q -b do-${{ matrix.may }} && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Kết quả đo" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" do-${{ matrix.may }}

@@ -1,0 +1,9 @@
+name: Thu
+options: {deploymentTarget: {iOS: "16.4"}}
+targets:
+  Thu:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: vn.linhtc.thu, SWIFT_VERSION: "5.0", CODE_SIGNING_ALLOWED: "NO"}}
+    info: {path: Info.plist, properties: {UILaunchScreen: {}}}
