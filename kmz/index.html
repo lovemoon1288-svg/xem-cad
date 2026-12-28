@@ -51,6 +51,7 @@ label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center
 #toast{position:absolute;left:12px;right:72px;top:12px;margin:0 auto 0 0;width:fit-content;max-width:520px;white-space:pre-line;cursor:pointer;background:#fff;color:#0e1a24;border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 4px 20px #0006;z-index:6}
 #pic{position:fixed;inset:0;z-index:7;width:100%;background:#000e;padding:max(12px,env(safe-area-inset-top,0px)) 8px max(12px,env(safe-area-inset-bottom,0px))}#pic img{width:100%;height:100%;object-fit:contain}
 /* Toàn màn hình: chỉ còn bản đồ và các nút nổi */
+#cap{position:absolute;left:12px;top:12px;max-width:calc(100% - 96px);min-height:36px;text-align:left;background:#0e1a24cc;color:#fff;border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;z-index:2}.full #cap{top:calc(env(safe-area-inset-top,0px) + 12px)}
 .full header,.full nav{display:none!important}.full{background:#000}.full .fl{opacity:.78}.full #panel{padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
 .full{--sb:max(12px,env(safe-area-inset-bottom,0px))}.full #fit{bottom:var(--sb)}.full #full{bottom:calc(var(--sb) + 60px)}.full #gps{bottom:calc(var(--sb) + 120px)}.full #dirB{bottom:calc(var(--sb) + 180px)}.full #toast{top:calc(env(safe-area-inset-top,0px) + 12px)}
 /* Màn hình thấp: xếp nút thành hai cột; xoay ngang thì xếp một hàng, để không nút nào bị che */
@@ -66,7 +67,7 @@ label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center
 <button class="fl" id="gps" aria-label="Vị trí của tôi" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
 <button class="fl" id="full" aria-label="Toàn màn hình" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="i" d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/><path class="o" d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6"/></svg></button>
 <button class="fl" id="fit" aria-label="Xem toàn bộ tệp"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z" stroke-dasharray="3 2.4"/><path d="M8.5 9.5h7v5h-7z"/></svg></button>
-<div id="toast" role="status" hidden></div><div id="wait" hidden><i></i><span id="wt"></span></div></main>
+<button id="cap" hidden></button><div id="toast" role="status" hidden></div><div id="wait" hidden><i></i><span id="wt"></span></div></main>
 <section id="panel" hidden><div class="row" id="drow" hidden><div class="seg" id="veh"></div></div><div class="row" id="mrow"><div class="seg" id="modes"></div></div><div class="row" id="alts" hidden></div><div id="ttl"><span id="arr" hidden></span><div id="big"></div><button class="b" id="closeS" aria-label="Đóng">✕</button></div><div class="row" id="dbtn" style="margin:6px 0" hidden><button class="b p" id="goD">Bắt đầu</button><button class="b" id="stepD">Các bước</button><button class="b" id="volD" hidden>Tắt tiếng</button><button class="b" id="toD">Đổi điểm</button></div><div id="det"></div>
 <div class="row" id="mbtn" style="margin-top:8px"><button class="b" id="undo">Bỏ điểm cuối</button><button class="b" id="clr">Xóa</button><button class="b" id="copyM">Sao chép</button></div>
 <div id="dbox" hidden><div id="steps" hidden></div><a id="gmD" target="_blank" rel="noopener">Mở bằng Google Maps</a><p id="srcD">Giữ ứng dụng mở khi dẫn đường. Khóa máy hoặc chuyển sang ứng dụng khác thì giọng đọc dừng. Thời gian chưa tính ùn tắc. Dữ liệu đường: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, máy chủ Valhalla của FOSSGIS.</p></div>
@@ -87,7 +88,8 @@ label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center
 <p><b>Cách 2, mở thẳng:</b> dùng phím tắt <b>Linh_Tc-3</b> của ứng dụng xem bản vẽ. Bấm <b>Chia sẻ</b>, chọn <b>Linh_Tc-3</b>. Phím tắt tự nhận ra tệp KMZ và mở trên bản đồ.</p>
 <p>Chưa có phím tắt: mở <a href="../">ứng dụng Linh_Tc</a>, bấm <b>Mở</b>, <b>Mở thẳng bản vẽ từ Zalo</b> để xem cách cài.</p></div></section>
 <section class="sheet" id="s-lay" hidden style="height:76%"><div><h2>Danh mục</h2><button class="b" data-x>Đóng</button></div><div class="row" style="margin:4px 0 8px"><button class="b" id="lon">Bật hết</button><button class="b" id="loff">Tắt hết</button><button class="b" id="lres">Như trong tệp</button></div><div class="list" id="ll"></div></section>
-<section class="sheet" id="s-base" hidden><div><h2>Bản đồ nền</h2><button class="b" data-x>Đóng</button></div><div class="list" id="bl"></div><p style="font-size:14px;color:var(--dim);margin:8px 0 0">Khu vực đã xem khi có mạng được giữ lại trong máy để xem khi mất mạng.</p></section>
+<section class="sheet" id="s-base" hidden><div><h2>Bản đồ nền</h2><button class="b" data-x>Đóng</button></div><div class="list" id="bl"></div><p style="font-size:14px;color:var(--dim);margin:8px 0 0">Khu vực đã xem khi có mạng được giữ lại trong máy để xem khi mất mạng, trừ ảnh Sentinel-2.</p></section>
+<section class="sheet" id="s-cap" hidden><div><h2>Ngày chụp ảnh vệ tinh</h2><button class="b" data-x>Đóng</button></div><p id="capI" style="font-size:14px;color:var(--dim);margin:2px 0 8px"></p><div class="list" id="capL"></div><div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="b p" id="capB"></button><button class="b" id="capM">Tìm ngày cũ hơn</button><a class="b" id="capG" target="_blank" rel="noopener">Xem chỗ này trên Google Maps</a><button class="b" id="capE">Gửi tệp sang Google Earth</button></div></section>
 <section class="sheet" id="s-find" hidden style="height:70%"><div><h2>Tìm trong tệp</h2><button class="b" data-x>Đóng</button></div><input type="search" id="fq" placeholder="Tên điểm, lý trình, ghi chú"><div class="list" id="fl"></div></section>
 <section class="sheet" id="s-set" hidden><div><h2>Cài đặt</h2><button class="b" data-x>Đóng</button></div><div class="list">
 <label class="f"><span>Kinh tuyến trục VN-2000<small>Chọn để hiện thêm tọa độ N, E. Tính theo 7 tham số quốc gia, sai số cỡ 1 m, không dùng để cắm cọc</small></span><select id="o-cm"></select></label>
@@ -100,7 +102,7 @@ label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center
 <button class="it" id="wipe" style="color:var(--act);font-weight:600"><span>Xóa ảnh nền đã lưu<small>Giải phóng bộ nhớ máy</small></span></button></div></section>
 <section class="sheet" id="s-info" hidden><div><h2>Thông tin tệp</h2><button class="b" data-x>Đóng</button></div><div class="list" id="inf"></div></section>
 <button id="pic" aria-label="Đóng ảnh" hidden><img alt=""></button>
-<script src="leaflet.js"></script><script src="geo.js"></script><script src="kml.js"></script><script src="sample.js"></script><script src="app.js"></script>
+<script src="leaflet.js"></script><script src="geo.js"></script><script src="kml.js"></script><script src="s2.js"></script><script src="sample.js"></script><script src="app.js"></script>
 <script>
 // Lưu ứng dụng vào máy để mở được khi không có mạng
 if ('serviceWorker' in navigator) {

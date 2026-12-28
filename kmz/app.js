@@ -16,6 +16,7 @@ const SAT = { url: esri('World_Imagery'), max: 19, by: eA, fine: 1 };
 const BASE = {
   sat: ['Vệ tinh', 'Esri World Imagery', [SAT]],
   hyb: ['Vệ tinh kèm đường và địa danh', 'Esri', [SAT, { url: esri('Reference/World_Transportation'), max: 19 }, { url: esri('Reference/World_Boundaries_and_Places'), max: 19 }]],
+  s2: ['Vệ tinh mới nhất, 10 m', 'Sentinel-2, chụp lại sau vài ngày. Thấy rõ tuyến đường, sông, khu đất; không rõ từng nhà. Tải khoảng 3 đến 10 MB mỗi vùng', []],
   osm: ['Bản đồ đường', 'OpenStreetMap', [{ url: (z, y, x) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, max: 19, by: oA }]],
   top: ['Địa hình, đường đồng mức', 'OpenTopoMap', [{ url: (z, y, x) => `https://${'abc'[(x + y) % 3]}.tile.opentopomap.org/${z}/${x}/${y}.png`, max: 17, by: oA + ', SRTM, © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)' }]],
   none: ['Không nền', 'Không tải gì từ mạng', []]
@@ -42,11 +43,56 @@ const Tiles = L.GridLayer.extend({
 });
 let base = [];
 function setBase(k) {
-  if (!BASE[k]) k = 'sat'; opt.base = k; store.set('opt', opt); base.forEach(l => l.remove()); $('map').className = $('map').className.replace(/\b(sat|hyb|osm|top|none)\b/g, '').trim() + ' ' + k;
+  if (!BASE[k]) k = 'sat'; opt.base = k; store.set('opt', opt); base.forEach(l => l.remove()); $('map').className = $('map').className.replace(/\b(sat|hyb|s2|osm|top|none)\b/g, '').trim() + ' ' + k;
   const add = (b, rank, off, more) => { const l = new Tiles({ url: b.url, rank, off, tileSize: 256 / 2 ** off, maxNativeZoom: b.max - off, maxZoom: 22, attribution: rank === 1 ? b.by : '', updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 2, ...more }); l.on('tileunload', e => e.tile.stop()); return l.addTo(map); };
   // Ảnh vệ tinh gồm ba lớp chồng nhau: mờ (1 đến 4 ô phủ kín màn hình), vừa, và nét cho màn hình Retina khi bản đồ đứng yên
   base = BASE[k][2].flatMap(b => b.fine ? [add(b, 0, -2, { updateWhenZooming: true }), add(b, 1, 0), ...(devicePixelRatio > 1 ? [add(b, 2, 1, { updateWhenIdle: true, keepBuffer: 1, maxZoom: b.max - 1 })] : [])] : [add(b, 1, 0)]);
+  if (k === 's2') { // thu nhỏ quá thì dùng ảnh Esri; bên dưới lớp 10 m để ảnh Esri mờ cho biết chỗ chưa tải xong
+    const dim = add(SAT, 0, -2, { updateWhenZooming: true }), z = () => dim.setOpacity(map.getZoom() < S2.MIN ? 1 : .35); map.on('zoomend', z); dim.on('remove', () => map.off('zoomend', z)); z();
+    base = [dim, add(SAT, 1, 0, { maxZoom: S2.MIN - 1 }), new S2.Layer({ minZoom: S2.MIN, maxZoom: 22, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1, attribution: `Chứa dữ liệu Copernicus Sentinel ${new Date().getFullYear()} đã xử lý` }).on('tileunload', e => { e.tile.gone = 1; }).addTo(map)];
+  }
+  capt();
 }
+
+// ---------- Ngày chụp ảnh vệ tinh ----------
+const dmy = s => `${s.slice(6)}/${s.slice(4, 6)}/${s.slice(0, 4)}`, cap = s => { $('cap').hidden = !s; $('cap').textContent = s; };
+let capT, capN = 0, shot = null; const shots = new Map(); // shot: ảnh Esri ở giữa màn hình {d, r}
+async function esriShot() {
+  const c = map.getCenter(), b = map.getBounds(), s = map.getSize(), k = `${c.lat.toFixed(2)},${c.lng.toFixed(2)}`; if (shots.has(k)) return shots.get(k);
+  const r = await fetch('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?' + new URLSearchParams({ f: 'json', geometry: `${c.lng.toFixed(5)},${c.lat.toFixed(5)}`, geometryType: 'esriGeometryPoint', sr: 4326, layers: 'all:0', tolerance: 0, mapExtent: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(5)).join(), imageDisplay: `${s.x},${s.y},96`, returnGeometry: false }), { credentials: 'omit', signal: AbortSignal.timeout(15000) }).then(r => r.json());
+  const a = r.results?.find(x => /^\d{8}$/.test(x.attributes?.['DATE (YYYYMMDD)']))?.attributes, v = a ? { d: a['DATE (YYYYMMDD)'], r: +a['RESOLUTION (M)'] } : null; if (r.results) shots.set(k, v); return v;
+}
+function capt() { // chờ bản đồ đứng yên rồi mới hỏi; đang dẫn đường thì không hiện
+  clearTimeout(capT); const n = ++capN, k = opt.base, z = map.getZoom(); if (R?.go || !(k === 's2' || (k === 'sat' || k === 'hyb') && z >= 12)) return cap('');
+  if (k === 's2' && z < S2.MIN) return cap('Phóng to để xem ảnh mới nhất'); if (k === 's2' && !base[2]?.picked) cap('Đang tìm ngày ít mây');
+  capT = setTimeout(async () => {
+    try {
+      if (k !== 's2') { shot = await esriShot(); if (n === capN) cap(shot && `Ảnh chụp ${dmy(shot.d)}${Date.now() - Date.UTC(+shot.d.slice(0, 4), +shot.d.slice(4, 6) - 1, 1) > 4e10 ? '. Xem ảnh mới hơn' : ''}`); return; }
+      S2.look(map); const { c, cl } = await S2.current(); if (n !== capN) return; base[2].picked = true; const t = cl => `Ảnh chụp ${dmy(c.d)}${cl > 10 ? `, mây che ${cl} %` : ''}`; cap(t(cl)); if (await S2.again() && n === capN) { base[2].redraw(); capt(); }
+    } catch (_) { if (n === capN) cap(k === 's2' ? 'Chưa tải được ảnh mới. Chạm để thử lại' : ''); }
+  }, k === 's2' ? 250 : 700);
+}
+map.on('moveend', () => { tries = 0; capt(); });
+// Ô ảnh 10 m tải hỏng: thử lại sau 2, 4, 8 giây; có mạng trở lại thì thử ngay
+let tries = 0, again = 0; const refetch = () => { clearTimeout(again); again = 0; if (opt.base === 's2') { base[2]?.redraw(); capt(); } };
+S2.onfail = () => { if (opt.base !== 's2') return; capN++; clearTimeout(capT); cap('Chưa tải được ảnh mới. Chạm để thử lại'); if (!again && tries < 3) again = setTimeout(() => { again = 0; if (navigator.onLine) refetch(); }, 2000 * 2 ** tries++); };
+addEventListener('online', () => { tries = 0; refetch(); capt(); });
+let kmzF = null; $('cap').onclick = () => { if (/thử lại/.test($('cap').textContent)) { tries = 0; return refetch(); } if (opt.base === 's2' && map.getZoom() < S2.MIN) return map.setZoom(S2.MIN + 2); capSheet(); show('cap'); };
+async function capSheet(n) {
+  const s2 = opt.base === 's2', c = map.getCenter(); $('capG').href = `https://www.google.com/maps/@?api=1&map_action=map&center=${c.lat.toFixed(6)}%2C${c.lng.toFixed(6)}&zoom=${Math.round(map.getZoom())}&basemap=satellite`;
+  $('capB').textContent = s2 ? 'Về ảnh Esri nét hơn' : 'Xem ảnh mới nhất (10 m)'; $('capM').hidden = true; if (!n) $('capL').innerHTML = '';
+  $('capI').textContent = s2 ? 'Sentinel-2, 10 m mỗi điểm ảnh. Chọn ngày muốn xem, có thể so sánh tiến độ giữa các ngày. Phần trăm mây tính cho khu vực đang xem; sương mù có thể không được đếm.' : `Giữa màn hình: ảnh Esri chụp ngày ${shot ? `${dmy(shot.d)}, ${nf(shot.r, 1)} m mỗi điểm ảnh` : 'chưa rõ'}. Muốn ảnh mới hơn, dùng Sentinel-2: chụp lại sau vài ngày nhưng chỉ nét 10 m, thấy tuyến đường và khu đất, không rõ từng nhà.`;
+  kmzF = null; $('capE').hidden = true; if (name && navigator.canShare) idb(s => s.get(name)).then(r => { const f = r && new File([r.buf], name, { type: /\.kml$/i.test(name) ? 'application/vnd.google-earth.kml+xml' : 'application/vnd.google-earth.kmz' }); if (f && navigator.canShare({ files: [f] })) { kmzF = f; $('capE').hidden = false; } }).catch(() => {}); // đọc sẵn: iPhone chỉ cho chia sẻ ngay trong lần chạm
+  if (!s2) return; $('capM').disabled = true; $('capM').hidden = false; $('capM').textContent = 'Đang tìm';
+  try {
+    S2.look(map); const { c: now } = await S2.current(), { s, back, list } = await S2.days(n), ok = list.filter(c => c.cl <= 60 || c === now), hid = list.length - ok.length;
+    $('capL').innerHTML = ok.map(c => `<label class="it"><span>${dmy(c.d)}<small>${c.cl ? `Mây che ${c.cl} %` : 'Không mây'}</small></span><input type="radio" name="day" value="${esc(c.key)}" ${c.d === now.d ? 'checked' : ''}></label>`).join('') + (hid ? `<p style="font-size:14px;color:var(--dim)">Đã ẩn ${hid} ngày bị mây che trên 60 % trong ${back} tháng gần nhất.</p>` : '');
+    $('capL').onchange = e => { S2.use(s, list.find(c => c.key === e.target.value), true); base[2].redraw(); show(); capt(); };
+    $('capM').disabled = false; $('capM').textContent = 'Tìm ngày cũ hơn'; $('capM').onclick = () => capSheet(back + 2);
+  } catch (_) { $('capM').disabled = false; $('capM').textContent = 'Thử lại'; $('capM').onclick = () => capSheet(n); }
+}
+$('capB').onclick = () => { setBase(opt.base === 's2' ? 'sat' : 's2'); show(); };
+$('capE').onclick = () => { if (kmzF) navigator.share({ files: [kmzF] }).catch(e => { if (e.name !== 'AbortError') toast('Máy không cho gửi tệp này. Hãy mở ứng dụng Tệp, giữ vào tệp KMZ, chọn Chia sẻ rồi chọn Google Earth.'); }); };
 
 // ---------- Biểu tượng điểm ----------
 const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${c[3] * a})`, YEL = [255, 212, 0, 1], WHITE = [255, 255, 255, 1], lum = c => (c[0] * 3 + c[1] * 6 + c[2]) / 2550;
