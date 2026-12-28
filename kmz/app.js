@@ -4,18 +4,18 @@ const $ = i => document.getElementById(i), stage = $('stage');
 const nf = (v, d = 2) => (Math.abs(v) < 5e-7 ? 0 : v).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kmz.' + k)) ?? d; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem('kmz.' + k, JSON.stringify(v)); } catch (_) {} } };
-const opt = { base: 'sat', cm: '', lb: 'a', op: '1', sn: '1', veh: 'auto', vo: '1', ...store.get('opt', {}) };
+const opt = { base: 'sat', adm: '1', cm: '', lb: 'a', op: '1', sn: '1', veh: 'auto', vo: '1', ...store.get('opt', {}) };
 let doc = null, tool = '', mode = 'len', pts = [], sel = null, me = null, name = '';
 
 // ---------- Bản đồ và ảnh nền ----------
-const map = L.map('map', { zoomControl: false, attributionControl: false, fadeAnimation: false, zoomSnap: 0, minZoom: 3, maxZoom: 22, wheelPxPerZoomLevel: 90 }).setView([16.2, 107.2], 5);
+const map = L.map('map', { zoomControl: false, attributionControl: false, fadeAnimation: false, zoomSnap: 0, minZoom: 3, maxZoom: 22, wheelPxPerZoomLevel: 90 }).setView([20.27, 106.06], 9); // tỉnh Ninh Bình
 L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map); L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map);
 for (const [n, z] of [['mea', 620], ['gps', 640]]) { map.createPane(n).style.zIndex = z; map.getPane(n).style.pointerEvents = 'none'; }
 const esri = s => (z, y, x) => `https://${(x + y) % 2 ? 'services' : 'server'}.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/${z}/${y}/${x}?blankTile=false`, eA = 'Ảnh: Esri, Maxar, Earthstar Geographics, GIS User Community', oA = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const SAT = { url: esri('World_Imagery'), max: 19, by: eA, fine: 1 };
 const BASE = {
   sat: ['Vệ tinh', 'Esri World Imagery', [SAT]],
-  hyb: ['Vệ tinh kèm đường và địa danh', 'Esri', [SAT, { url: esri('Reference/World_Transportation'), max: 19 }, { url: esri('Reference/World_Boundaries_and_Places'), max: 19 }]],
+  hyb: ['Vệ tinh kèm tên đường', 'Esri', [SAT, { url: esri('Reference/World_Transportation'), max: 19 }]], // không dùng lớp địa danh của Esri: còn tên huyện, xã trước 1/7/2025
   s2: ['Vệ tinh mới nhất, 10 m', 'Sentinel-2, chụp lại sau vài ngày. Thấy rõ tuyến đường, sông, khu đất; không rõ từng nhà. Tải khoảng 3 đến 10 MB mỗi vùng', []],
   osm: ['Bản đồ đường', 'OpenStreetMap', [{ url: (z, y, x) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, max: 19, by: oA }]],
   top: ['Địa hình, đường đồng mức', 'OpenTopoMap', [{ url: (z, y, x) => `https://${'abc'[(x + y) % 3]}.tile.opentopomap.org/${z}/${x}/${y}.png`, max: 17, by: oA + ', SRTM, © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)' }]],
@@ -51,19 +51,39 @@ function setBase(k) {
     const dim = add(SAT, 0, -2, { updateWhenZooming: true }), z = () => dim.setOpacity(map.getZoom() < S2.MIN ? 1 : .35); map.on('zoomend', z); dim.on('remove', () => map.off('zoomend', z)); z();
     base = [dim, add(SAT, 1, 0, { maxZoom: S2.MIN - 1 }), new S2.Layer({ minZoom: S2.MIN, maxZoom: 22, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1, attribution: `Chứa dữ liệu Copernicus Sentinel ${new Date().getFullYear()} đã xử lý` }).on('tileunload', e => { e.tile.gone = 1; }).addTo(map)];
   }
-  capt();
+  adm(); capt();
 }
 
+// ---------- Địa giới xã, phường tỉnh Ninh Bình (nb.js) ----------
+const arc = NB.a.map(s => { const r = []; let i = 0, a = 0, b = 0; const n = () => { let v = 0, k = 0, c; do { c = s.charCodeAt(i++) - 63; v |= (c & 31) << k; k += 5; } while (c >= 32); return v & 1 ? ~(v >> 1) : v >> 1; }; while (i < s.length) { a += n(); b += n(); r.push([a / 1e5, b / 1e5]); } return r; });
+const units = NB.u.map(([n, la, lo, old, e, xua]) => ({ n, at: L.latLng(la, lo), old, xua, e, bb: L.latLngBounds(e.flatMap(i => arc[i])) }));
+function unitAt(lon, lat) { // xã, phường chứa điểm này: đếm số lần tia ngang cắt ranh giới
+  return units.find(u => { if (!u.bb.contains([lat, lon])) return false; let c = false; for (const i of u.e) for (let q = arc[i], j = 1; j < q.length; j++) { const [y1, x1] = q[j - 1], [y2, x2] = q[j]; if (y1 > lat !== y2 > lat && lon < (x2 - x1) * (lat - y1) / (y2 - y1) + x1) c = !c; } return c; });
+}
+for (const [n, z] of [['adm', 350], ['admL', 360]]) { map.createPane(n).style.zIndex = z; map.getPane(n).style.pointerEvents = 'none'; }
+const admR = L.canvas({ pane: 'adm', padding: .2 }), admG = L.layerGroup().addTo(map), admL = L.layerGroup().addTo(map), admH = L.layerGroup().addTo(map), line = (q, o) => L.polyline(q, { renderer: admR, pane: 'adm', interactive: false, smoothFactor: 1.2, ...o });
+let admZ = false; map.on('zoomend', () => { if (opt.adm === '1' && admZ !== map.getZoom() >= 10) adm(); }); // thu nhỏ thì chỉ còn ranh giới tỉnh
+function adm() {
+  admG.clearLayers(); if (opt.adm === '1') { const k = /osm|top|none/.test(opt.base), out = NB.o.map(i => arc[i]), halo = k ? '#fff' : '#000'; [...(admZ = map.getZoom() >= 10) ? [line(arc, { color: halo, opacity: .5, weight: 3.5 }), line(arc, { color: k ? '#a03080' : '#ffe48a', weight: 1.4, dashArray: '7 4' })] : [], line(out, { color: halo, opacity: .5, weight: 5.5 }), line(out, { color: k ? '#8a1c6b' : '#ffc400', weight: 3, attribution: 'Địa giới ' + oA })].forEach(l => l.addTo(admG)); } admNames();
+}
+function admNames() { // chỉ hiện nhãn không đè nhau, xã rộng được ưu tiên
+  admL.clearLayers(); const z = map.getZoom(); if (opt.adm !== '1' || z < 7) return; const put = (at, s, c = '') => L.marker(at, { pane: 'admL', interactive: false, keyboard: false, icon: L.divIcon({ className: 'xa', html: `<span class="${c}">${s}</span>` }) }).addTo(admL);
+  if (z < 10) return put([20.27, 106.02], 'TỈNH NINH BÌNH', 'tinh'); const b = map.getBounds(), B = [];
+  for (const u of units) { if (!b.contains(u.at)) continue; const s = z < 11.5 ? u.n.replace(/^(Xã|Phường) /, '') : u.n, p = map.latLngToContainerPoint(u.at), w = s.length * 4 + 6, r = [p.x - w, p.y - 10, p.x + w, p.y + 10]; if (B.some(q => q[0] < r[2] && q[2] > r[0] && q[1] < r[3] && q[3] > r[1])) continue; B.push(r); put(u.at, s); }
+}
+units.sort((a, b) => (b.bb.getEast() - b.bb.getWest()) * (b.bb.getNorth() - b.bb.getSouth()) - (a.bb.getEast() - a.bb.getWest()) * (a.bb.getNorth() - a.bb.getSouth())); map.on('moveend', admNames);
+let admT; function goUnit(u) { show(); if (R?.go) R.free = true; map.fitBounds(u.bb, { padding: [20, 20], animate: false }); admH.clearLayers(); line(u.e.map(i => arc[i]), { color: '#00d5ff', weight: 4 }).addTo(admH); clearTimeout(admT); admT = setTimeout(() => admH.clearLayers(), 15000); toast(`${u.n}, tỉnh Ninh Bình\nTrước 1/7/2025: ${u.old}`); }
+
 // ---------- Ngày chụp ảnh vệ tinh ----------
-const dmy = s => `${s.slice(6)}/${s.slice(4, 6)}/${s.slice(0, 4)}`, cap = s => { $('cap').hidden = !s; $('cap').textContent = s; };
-let capT, capN = 0, shot = null; const shots = new Map(); // shot: ảnh Esri ở giữa màn hình {d, r}
+const dmy = s => `${s.slice(6)}/${s.slice(4, 6)}/${s.slice(0, 4)}`, here = () => { const c = map.getCenter(); return opt.adm === '1' && !R?.go && map.getZoom() >= 10 ? unitAt(c.lng, c.lat) : null; }, cap = s => { capS = s; const t = [here()?.n, s].filter(Boolean).join('\n'); $('cap').hidden = !t; $('cap').textContent = t; }; // nhãn góc trên: xã đang xem, ngày chụp ảnh
+let capS = '', capT, capN = 0, shot = null; const shots = new Map(); // shot: ảnh Esri ở giữa màn hình {d, r}
 async function esriShot() {
   const c = map.getCenter(), b = map.getBounds(), s = map.getSize(), k = `${c.lat.toFixed(2)},${c.lng.toFixed(2)}`; if (shots.has(k)) return shots.get(k);
   const r = await fetch('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?' + new URLSearchParams({ f: 'json', geometry: `${c.lng.toFixed(5)},${c.lat.toFixed(5)}`, geometryType: 'esriGeometryPoint', sr: 4326, layers: 'all:0', tolerance: 0, mapExtent: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(5)).join(), imageDisplay: `${s.x},${s.y},96`, returnGeometry: false }), { credentials: 'omit', signal: AbortSignal.timeout(15000) }).then(r => r.json());
   const a = r.results?.find(x => /^\d{8}$/.test(x.attributes?.['DATE (YYYYMMDD)']))?.attributes, v = a ? { d: a['DATE (YYYYMMDD)'], r: +a['RESOLUTION (M)'] } : null; if (r.results) shots.set(k, v); return v;
 }
 function capt() { // chờ bản đồ đứng yên rồi mới hỏi; đang dẫn đường thì không hiện
-  clearTimeout(capT); const n = ++capN, k = opt.base, z = map.getZoom(); if (R?.go || !(k === 's2' || (k === 'sat' || k === 'hyb') && z >= 12)) return cap('');
+  clearTimeout(capT); cap(capS); const n = ++capN, k = opt.base, z = map.getZoom(); if (R?.go || !(k === 's2' || (k === 'sat' || k === 'hyb') && z >= 12)) return cap('');
   if (k === 's2' && z < S2.MIN) return cap('Phóng to để xem ảnh mới nhất'); if (k === 's2' && !base[2]?.picked) cap('Đang tìm ngày ít mây');
   capT = setTimeout(async () => {
     try {
@@ -79,7 +99,7 @@ S2.onfail = () => { if (opt.base !== 's2') return; capN++; clearTimeout(capT); c
 addEventListener('online', () => { tries = 0; refetch(); capt(); });
 let kmzF = null; $('cap').onclick = () => { if (/thử lại/.test($('cap').textContent)) { tries = 0; return refetch(); } if (opt.base === 's2' && map.getZoom() < S2.MIN) return map.setZoom(S2.MIN + 2); capSheet(); show('cap'); };
 async function capSheet(n) {
-  const s2 = opt.base === 's2', c = map.getCenter(); $('capG').href = `https://www.google.com/maps/@?api=1&map_action=map&center=${c.lat.toFixed(6)}%2C${c.lng.toFixed(6)}&zoom=${Math.round(map.getZoom())}&basemap=satellite`;
+  const s2 = opt.base === 's2', c = map.getCenter(), u = here(); $('capU').hidden = !u; if (u) $('capU').innerHTML = `<b>${u.n}, tỉnh Ninh Bình</b>\nTrước 1/7/2025: ${esc(u.old)}`; $('capI').hidden = !/sat|hyb|s2/.test(opt.base); $('capG').href = `https://www.google.com/maps/@?api=1&map_action=map&center=${c.lat.toFixed(6)}%2C${c.lng.toFixed(6)}&zoom=${Math.round(map.getZoom())}&basemap=satellite`;
   $('capB').textContent = s2 ? 'Về ảnh Esri nét hơn' : 'Xem ảnh mới nhất (10 m)'; $('capM').hidden = true; if (!n) $('capL').innerHTML = '';
   $('capI').textContent = s2 ? 'Sentinel-2, 10 m mỗi điểm ảnh. Chọn ngày muốn xem, có thể so sánh tiến độ giữa các ngày. Phần trăm mây tính cho khu vực đang xem; sương mù có thể không được đếm.' : `Giữa màn hình: ảnh Esri chụp ngày ${shot ? `${dmy(shot.d)}, ${nf(shot.r, 1)} m mỗi điểm ảnh` : 'chưa rõ'}. Muốn ảnh mới hơn, dùng Sentinel-2: chụp lại sau vài ngày nhưng chỉ nét 10 m, thấy tuyến đường và khu đất, không rõ từng nhà.`;
   kmzF = null; $('capE').hidden = true; if (name && navigator.canShare) idb(s => s.get(name)).then(r => { const f = r && new File([r.buf], name, { type: /\.kml$/i.test(name) ? 'application/vnd.google-earth.kml+xml' : 'application/vnd.google-earth.kmz' }); if (f && navigator.canShare({ files: [f] })) { kmzF = f; $('capE').hidden = false; } }).catch(() => {}); // đọc sẵn: iPhone chỉ cho chia sẻ ngay trong lần chạm
@@ -202,7 +222,7 @@ $('o-cm').innerHTML = '<option value="">Không dùng</option><optgroup label="M�
 const deg = (lon, lat) => `${lat.toFixed(7)}, ${lon.toFixed(7)}`; // dấu chấm thập phân để dán được vào Google Maps
 const vn = (lon, lat) => { if (!opt.cm) return null; const [c, m] = opt.cm.split('/'); return Geo.vn2000(lon, lat, +c, m === '6' ? .9996 : .9999); };
 const vnName = () => { const [c, m] = opt.cm.split('/'); return `VN-2000, kinh tuyến trục ${dm(+c)}, múi ${m}°`; };
-const pos = (lon, lat, z) => { const v = vn(lon, lat); return [`WGS-84 (vĩ độ, kinh độ):\n${deg(lon, lat)}`, v && `${vnName()}:\nN ${nf(v[0])} m, E ${nf(v[1])} m`, z && `Cao độ trong tệp: ${nf(z)} m`].filter(Boolean).join('\n'); };
+const pos = (lon, lat, z) => { const v = vn(lon, lat); const u = unitAt(lon, lat); return [u && `${u.n}, tỉnh Ninh Bình`, `WGS-84 (vĩ độ, kinh độ):\n${deg(lon, lat)}`, v && `${vnName()}:\nN ${nf(v[0])} m, E ${nf(v[1])} m`, z && `Cao độ trong tệp: ${nf(z)} m`].filter(Boolean).join('\n'); };
 
 // ---------- Chọn đối tượng ----------
 const kind = l => l.quad ? 'Ảnh phủ' : l.g.length > 1 && l.g.some(g => g.t !== l.g[0].t) ? 'Nhóm hình' : ['Điểm', 'Đường', 'Vùng'][l.g[0].t] + (l.g.length > 1 ? ` (${l.g.length} phần)` : ''), title = l => l.name || kind(l) + ' không tên', trail = l => { const o = []; for (let p = l.par; p && p !== doc.root; p = p.par) if (p.name) o.unshift(p.name); return o.join(' / '); };
@@ -407,8 +427,9 @@ map.on('moveend', () => { if (doc && name) { const c = map.getCenter(); store.se
 let sheet = null; const show = id => { if (sheet) sheet.hidden = true; sheet = id ? $('s-' + id) : null; if (sheet) sheet.hidden = false; $('shade').hidden = !sheet; };
 $('shade').onclick = () => show(); document.addEventListener('click', e => { if (e.target.closest('[data-x]')) show(); }); document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('pic').hidden) return $('pic').click(); if (!sheet && document.body.classList.contains('full')) setFull(false, true); show(); } });
 let tt, act; function toast(s, f) { $('toast').textContent = s; $('toast').hidden = false; act = f; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, f ? 20000 : 6000); } $('toast').onclick = () => { $('toast').hidden = true; act?.(); };
-document.querySelector('nav').onclick = e => { const n = e.target.closest('button')?.dataset.n; if (!n) return; if (n === 'mea') { if (R?.go) return toast(NOGO); pts = []; return setTool(tool === 'mea' ? '' : 'mea'); } if (n === 'open') recents(); if ((n === 'lay' || n === 'find') && !doc) { recents(); toast('Hãy mở một tệp trước.'); return show('open'); } if (n === 'lay') tree(); if (n === 'base') bases(); if (n === 'find') find(); if (n === 'set') version(); show(n); };
-function bases() { $('bl').innerHTML = Object.entries(BASE).map(([k, [n, s]]) => `<label class="it"><span>${n}<small>${s}</small></span><input type="radio" name="base" value="${k}" ${opt.base === k ? 'checked' : ''}></label>`).join(''); }
+document.querySelector('nav').onclick = e => { const n = e.target.closest('button')?.dataset.n; if (!n) return; if (n === 'mea') { if (R?.go) return toast(NOGO); pts = []; return setTool(tool === 'mea' ? '' : 'mea'); } if (n === 'open') recents(); if (n === 'lay' && !doc) { recents(); toast('Hãy mở một tệp trước.'); return show('open'); } if (n === 'lay') tree(); if (n === 'base') bases(); if (n === 'find') find(); if (n === 'set') version(); show(n); };
+function bases() { $('bl').innerHTML = Object.entries(BASE).map(([k, [n, s]]) => `<label class="it"><span>${n}<small>${s}</small></span><input type="radio" name="base" value="${k}" ${opt.base === k ? 'checked' : ''}></label>`).join(''); $('admC').checked = opt.adm === '1'; }
+$('admC').onchange = e => { opt.adm = e.target.checked ? '1' : ''; store.set('opt', opt); adm(); capt(); };
 $('bl').onchange = e => { setBase(e.target.value); show(); };
 
 // Danh mục: cây thư mục, chỉ dựng phần đang mở
@@ -427,8 +448,9 @@ $('lon').onclick = () => { turn(doc.root, true); redo(); }; $('loff').onclick = 
 function open(l) { document.activeElement?.blur(); if (R?.go) { l.on = true; show(); R.free = true; zoomTo([l.bb], 18); way(); soon(); return toast(`${title(l)}\nĐang dẫn đường. Bấm nút định vị để quay lại vị trí của bạn.`); } const d = tool === 'dir' && !R.to; l.on = true; show(); zoomTo([l.bb], 18); pick(l); if (d) $('dir').click(); } // đang chọn điểm đến thì dùng luôn đối tượng vừa tìm
 
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'); let hits = [];
-function find() { const q = plain($('fq').value.trim()); hits = []; if (q) { const b = []; for (const l of doc.leaves) { l.pn ??= plain(l.name); if (l.pn.includes(q)) hits.push(l); else if (b.length < 200 && ((l.desc && plain(l.desc.replace(/<[^>]*>/g, ' ')).includes(q)) || l.data.some(r => plain(r[1]).includes(q)))) b.push(l); if (hits.length >= 200) break; } hits = [...hits, ...b].slice(0, 200); } $('fl').innerHTML = hits.map((l, j) => `<button class="it" data-h="${j}"><span>${esc(title(l))}<small>${esc(kind(l) + (trail(l) ? ', ' + trail(l) : ''))}</small></span></button>`).join('') || (q ? '<p>Không tìm thấy trong tệp đang mở.</p>' : '<p style="color:var(--dim)">Gõ có dấu hoặc không dấu đều được.</p>'); }
-$('fq').oninput = find; $('fl').onclick = e => { const b = e.target.closest('[data-h]'); if (b) open(hits[b.dataset.h]); };
+function find() { const q = plain($('fq').value.trim()); hits = []; if (q && doc) { const b = []; for (const l of doc.leaves) { l.pn ??= plain(l.name); if (l.pn.includes(q)) hits.push(l); else if (b.length < 200 && ((l.desc && plain(l.desc.replace(/<[^>]*>/g, ' ')).includes(q)) || l.data.some(r => plain(r[1]).includes(q)))) b.push(l); if (hits.length >= 200) break; } hits = [...hits, ...b].slice(0, 200); } const U = q.length < 2 ? [] : units.filter(u => (u.pn ??= plain(u.n)).includes(q) || (u.po ??= plain(u.old + ', ' + u.xua)).includes(q)).sort((a, b) => b.pn.includes(q) - a.pn.includes(q)), ub = L => L.map(u => `<button class="it" data-u="${units.indexOf(u)}"><span>${u.n}<small>Tỉnh Ninh Bình. Trước 1/7/2025: ${esc(u.old)}${u.xua && plain(u.xua).includes(q) ? `. Tên đã bỏ trước đó: ${esc(u.xua)}` : ''}</small></span></button>`).join('');
+  $('fl').innerHTML = ub(U.slice(0, 4)) + hits.map((l, j) => `<button class="it" data-h="${j}"><span>${esc(title(l))}<small>${esc(kind(l) + (trail(l) ? ', ' + trail(l) : ''))}</small></span></button>`).join('') + ub(U.slice(4, 24)) || (q ? '<p>Không tìm thấy.</p>' : '<p style="color:var(--dim)">Gõ có dấu hoặc không dấu đều được.</p>'); }
+$('fq').oninput = find; $('fl').onclick = e => { const c = e.target.closest('[data-u]'); if (c) return goUnit(units[c.dataset.u]); const b = e.target.closest('[data-h]'); if (b) open(hits[b.dataset.h]); };
 $('voT').onclick = () => { if (noVoice()) return toast(SS ? NOVO : 'Trình duyệt này không có chức năng đọc.'); speak('Sau 300 mét, rẽ phải vào QL.10.', true, true); toast(`Đang đọc thử${voice() ? ` bằng giọng ${voice().name}` : ''}. Nếu không nghe thấy, hãy tắt chế độ im lặng và tăng âm lượng.`); };
 for (const k of ['cm', 'lb', 'op', 'sn', 'vo']) { const e = $('o-' + k); e.value = opt[k]; if (e.selectedIndex < 0) { e.selectedIndex = 0; opt[k] = e.value; } e.onchange = () => { opt[k] = e.value; store.set('opt', opt); if (k === 'vo') { if (opt.vo !== '1') hush(); way(); } if (tool === 'mea') measure(); else if (sel) pick(sel.l, sel.h); soon(); }; }
 async function version() { try { const v = (await caches.keys()).map(k => +(/^xem-kmz-app-(\d+)$/.exec(k) || [])[1] || 0); const n = Math.max(0, ...v); $('ver').textContent = n ? `Đang dùng phiên bản ${n}` : 'Chưa lưu ứng dụng vào máy'; } catch (_) { $('ver').textContent = ''; } }
@@ -473,5 +495,5 @@ const bad = store.get('opening', null), last = index()[0], view = store.get('vie
 if (location.hash === '#nhan') inbox();
 else if (last && !bad) { if (view && view.n === last.n) { map.setView(view.c, view.z, { animate: false }); ground(); } idb(s => s.get(last.n)).then(r => r ? load(r.buf, last.n, false, view).then(resume) : Promise.reject()).catch(() => { ground(); recents(); show('open'); }); }
 else { ground(); recents(); show('open'); if (!bad) resume(); if (bad) { store.set('opening', null); toast(`Lần trước ứng dụng bị tắt khi đang mở ${bad}. Tệp có thể quá lớn so với bộ nhớ máy.`); } }
-self.__kmz = { get s() { return { doc, sel, pts, tool, me, R, cost: draw.cost }; }, map, load, near, opt, soon, setBase, fresh: () => { if (!R?.go) toast('Đã có bản mới. Chạm vào đây để dùng ngay.', () => location.reload()); } };
+self.__kmz = { unitAt, get s() { return { doc, sel, pts, tool, me, R, cost: draw.cost }; }, map, load, near, opt, soon, setBase, fresh: () => { if (!R?.go) toast('Đã có bản mới. Chạm vào đây để dùng ngay.', () => location.reload()); } };
 }
