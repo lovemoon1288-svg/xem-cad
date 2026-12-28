@@ -8,10 +8,10 @@ const opt = { base: 'sat', cm: '', lb: 'a', op: '1', sn: '1', ...store.get('opt'
 let doc = null, tool = '', mode = 'len', pts = [], sel = null, me = null, name = '';
 
 // ---------- Bản đồ và ảnh nền ----------
-const map = L.map('map', { zoomControl: false, attributionControl: false, zoomSnap: 0, minZoom: 3, maxZoom: 22, wheelPxPerZoomLevel: 90 }).setView([16.2, 107.2], 5);
+const map = L.map('map', { zoomControl: false, attributionControl: false, fadeAnimation: false, zoomSnap: 0, minZoom: 3, maxZoom: 22, wheelPxPerZoomLevel: 90 }).setView([16.2, 107.2], 5);
 L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map); L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map);
 for (const [n, z] of [['mea', 620], ['gps', 640]]) { map.createPane(n).style.zIndex = z; map.getPane(n).style.pointerEvents = 'none'; }
-const esri = s => (z, y, x) => `https://server.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/${z}/${y}/${x}?blankTile=false`, eA = 'Ảnh: Esri, Maxar, Earthstar Geographics, GIS User Community', oA = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+const esri = s => (z, y, x) => `https://${(x + y) % 2 ? 'services' : 'server'}.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/${z}/${y}/${x}?blankTile=false`, eA = 'Ảnh: Esri, Maxar, Earthstar Geographics, GIS User Community', oA = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const SAT = { url: esri('World_Imagery'), max: 19, by: eA, fine: 1 };
 const BASE = {
   sat: ['Vệ tinh', 'Esri World Imagery', [SAT]],
@@ -20,19 +20,32 @@ const BASE = {
   top: ['Địa hình, đường đồng mức', 'OpenTopoMap', [{ url: (z, y, x) => `https://${'abc'[(x + y) % 3]}.tile.opentopomap.org/${z}/${x}/${y}.png`, max: 17, by: oA + ', SRTM, © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)' }]],
   none: ['Không nền', 'Không tải gì từ mạng', []]
 };
-// Lớp ảnh nền: ô nào không tải được thì phóng tạm ô của mức nhỏ hơn
+// Hàng đợi tải ảnh nền. Esri chỉ chạy HTTP/1.1 nên mỗi tên miền tải được 6 ô một lúc: xếp ô mờ phủ kín màn hình trước,
+// ô vừa sau, ô nét sau cùng; ô đã trôi khỏi màn hình thì bỏ khỏi hàng đợi, không tải nữa
+const wait = []; let flying = 0;
+function pump() { while (flying < 12 && wait.length) { let b = 0; for (let i = 1; i < wait.length; i++) if (wait[i].rank < wait[b].rank) b = i; const j = wait.splice(b, 1)[0]; if (j.d.gone) continue; flying++; j.go(() => { flying--; pump(); }); } }
+// Khu vực 4 x 4 ô mà mức chi tiết không có ảnh: trong 10 phút không hỏi lại, đi thẳng tới mức thấp hơn
+const gaps = new Map(), gapKey = (z, x, y) => `${z}/${x >> 2}/${y >> 2}`, isGap = (z, x, y) => { const g = gaps.get(gapKey(z, x, y)); return !!g && g.no > 2 && !g.yes && Date.now() - g.t < 6e5; };
+const tell = (z, x, y, ok) => { const k = gapKey(z, x, y); let g = gaps.get(k); if (!g || Date.now() - g.t > 6e5) gaps.set(k, g = { no: 0, yes: 0, t: Date.now() }); ok ? g.yes++ : g.no++; };
+addEventListener('online', () => gaps.clear());
 const Tiles = L.GridLayer.extend({
   createTile(c, done) {
-    const d = L.DomUtil.create('div'), i = new Image(), o = this.options, Z = c.z + o.off; let k = 0; i.alt = ''; d.appendChild(i);
-    const set = () => { const n = 1 << k; i.style.cssText = `width:${n * 100}%;height:${n * 100}%;left:${-(c.x % n) * 100}%;top:${-(c.y % n) * 100}%`; i.src = o.url(Z - k, c.y >> k, c.x >> k); };
-    i.onload = () => done(null, d); i.onerror = () => { if (d.gone) return; if (k < 6 && Z - k > 0) { k++; set(); } else { i.remove(); done(new Error('nền'), d); } }; set(); return d;
+    const d = L.DomUtil.create('div'), i = new Image(), o = this.options, Z = c.z + o.off, key = k => [Z - k, c.x >> k, c.y >> k]; let k = 0, free = null; i.alt = ''; i.decoding = 'async'; d.appendChild(i);
+    const end = () => { const f = free; free = null; if (f) f(); };
+    // Ô không tải được thì phóng tạm ô của mức nhỏ hơn; riêng lớp nét thì để trống vì bên dưới đã có lớp vừa
+    const next = () => { if (o.rank < 2 && k < 6 && Z - k > 0) { k++; ask(); } else { i.remove(); done(new Error('nền'), d); } };
+    const ask = () => { while (o.rank < 2 && k < 3 && isGap(...key(k))) k++; if (o.rank === 2 && isGap(...key(0))) return setTimeout(next); wait.push({ rank: o.rank, d, go: f => { free = f; const n = 1 << k; i.style.cssText = `width:${n * 100}%;height:${n * 100}%;left:${-(c.x % n) * 100}%;top:${-(c.y % n) * 100}%`; i.src = o.url(Z - k, c.y >> k, c.x >> k); } }); pump(); };
+    i.onload = () => { end(); tell(...key(k), true); done(null, d); }; i.onerror = () => { end(); if (navigator.onLine) tell(...key(k), false); next(); };
+    d.stop = () => { d.gone = 1; i.onload = i.onerror = null; if (free) { i.src = L.Util.emptyImageUrl; end(); } }; ask(); return d;
   },
   _initTile(t) { L.GridLayer.prototype._initTile.call(this, t); const s = this.getTileSize(); t.style.width = s.x + .6 + 'px'; t.style.height = s.y + .6 + 'px'; } // chồng mép để không hở vạch giữa các ô
 });
 let base = [];
 function setBase(k) {
   if (!BASE[k]) k = 'sat'; opt.base = k; store.set('opt', opt); base.forEach(l => l.remove()); $('map').className = $('map').className.replace(/\b(sat|hyb|osm|top|none)\b/g, '').trim() + ' ' + k;
-  base = BASE[k][2].map(b => { const f = b.fine && devicePixelRatio > 1 ? 1 : 0, l = new Tiles({ url: b.url, off: f, tileSize: f ? 128 : 256, maxNativeZoom: b.max - f, maxZoom: 22, attribution: b.by, updateWhenIdle: false, keepBuffer: 1 }); l.on('tileunload', e => { e.tile.gone = 1; const i = e.tile.firstChild; if (i && !i.complete) i.src = 'data:,'; }); return l.addTo(map); });
+  const add = (b, rank, off, more) => { const l = new Tiles({ url: b.url, rank, off, tileSize: 256 / 2 ** off, maxNativeZoom: b.max - off, maxZoom: 22, attribution: rank === 1 ? b.by : '', updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 2, ...more }); l.on('tileunload', e => e.tile.stop()); return l.addTo(map); };
+  // Ảnh vệ tinh gồm ba lớp chồng nhau: mờ (1 đến 4 ô phủ kín màn hình), vừa, và nét cho màn hình Retina khi bản đồ đứng yên
+  base = BASE[k][2].flatMap(b => b.fine ? [add(b, 0, -2, { updateWhenZooming: true }), add(b, 1, 0), ...(devicePixelRatio > 1 ? [add(b, 2, 1, { updateWhenIdle: true, keepBuffer: 1, maxZoom: b.max - 1 })] : [])] : [add(b, 1, 0)]);
 }
 
 // ---------- Biểu tượng điểm ----------
@@ -275,19 +288,21 @@ async function load(buf, n, save, view) {
     await step('Đang chuẩn bị'); const d = await Kml.load(buf, n, step); if (my !== turnNo) return d.free();
     doc?.free(); icons.clear(); pics.clear(); picPx = 0; sel = null; name = ''; doc = d; d.leaves.forEach(l => l.on0 = l.on); d.root.kids.forEach(k => { if (k.kids && d.root.kids.length < 4) k.open = true; }); setTool('');
     $('name').firstChild.data = n; const off = d.leaves.filter(l => !l.on).length, m = Object.values(d.notes).reduce((a, b) => a + b, 0); $('sub').textContent = d.leaves.length.toLocaleString('vi-VN') + ' đối tượng' + (m ? `, ${m.toLocaleString('vi-VN')} mục chưa hiển thị được` : '');
-    if (view && view.n === n) map.setView(view.c, view.z, { animate: false }); else fit(); name = n; map.fire('moveend'); if (off) toast(off === d.leaves.length ? 'Mọi đối tượng trong tệp đang tắt. Vào Danh mục để bật.' : `${off.toLocaleString('vi-VN')} đối tượng đang tắt theo thiết lập trong tệp. Vào Danh mục để bật.`); if (save) await keep(n, buf);
+    if (view && view.n === n) { if (map.getZoom() !== view.z || !map.getCenter().equals(view.c)) map.setView(view.c, view.z, { animate: false }); } else fit(); ground(); name = n; map.fire('moveend'); if (off) toast(off === d.leaves.length ? 'Mọi đối tượng trong tệp đang tắt. Vào Danh mục để bật.' : `${off.toLocaleString('vi-VN')} đối tượng đang tắt theo thiết lập trong tệp. Vào Danh mục để bật.`); if (save) await keep(n, buf);
   } catch (x) { if (my === turnNo) toast(x instanceof Kml.Bad ? x.message : 'Không đọc được tệp ' + n + '.'); if (!(x instanceof Kml.Bad)) console.error(x); }
-  finally { if (my === turnNo) { $('wait').hidden = true; store.set('opening', null); if (!doc) { recents(); show('open'); } } }
+  finally { ground(); if (my === turnNo) { $('wait').hidden = true; store.set('opening', null); if (!doc) { recents(); show('open'); } } }
 }
 
 // ---------- Khởi động ----------
-setBase(opt.base); if (store.get('full', false)) setFull(true); setTool('');
+// Chỉ tải ảnh nền khi đã biết khu vực cần xem, khỏi phí lượt tải bản đồ toàn quốc
+let grounded = false; function ground() { if (!grounded) { grounded = true; setBase(opt.base); } }
+if (store.get('full', false)) setFull(true); setTool('');
 // Tệp do ứng dụng Linh_Tc chuyển sang (chia sẻ từ Zalo bằng phím tắt, hoặc chọn nhầm tệp KMZ bên đó)
-async function inbox() { history.replaceState(null, '', location.pathname); let r; try { r = await idb(s => s.get('#nhan')); await idb(s => s.delete('#nhan')); } catch (_) {} if (r) { setFull(store.get('full', true)); load(r.buf, r.n, true); } else { recents(); show('open'); toast('Chưa nhận được tệp. Hãy chia sẻ lại từ Zalo.'); } }
+async function inbox() { history.replaceState(null, '', location.pathname); let r; try { r = await idb(s => s.get('#nhan')); await idb(s => s.delete('#nhan')); } catch (_) {} if (r) { setFull(store.get('full', true)); load(r.buf, r.n, true); } else { ground(); recents(); show('open'); toast('Chưa nhận được tệp. Hãy chia sẻ lại từ Zalo.'); } }
 addEventListener('hashchange', () => { if (location.hash === '#nhan') inbox(); });
 const bad = store.get('opening', null), last = index()[0], view = store.get('view', null);
 if (location.hash === '#nhan') inbox();
-else if (last && !bad) idb(s => s.get(last.n)).then(r => r ? load(r.buf, last.n, false, view) : Promise.reject()).catch(() => { recents(); show('open'); });
-else { recents(); show('open'); if (bad) { store.set('opening', null); toast(`Lần trước ứng dụng bị tắt khi đang mở ${bad}. Tệp có thể quá lớn so với bộ nhớ máy.`); } }
+else if (last && !bad) { if (view && view.n === last.n) { map.setView(view.c, view.z, { animate: false }); ground(); } idb(s => s.get(last.n)).then(r => r ? load(r.buf, last.n, false, view) : Promise.reject()).catch(() => { ground(); recents(); show('open'); }); }
+else { ground(); recents(); show('open'); if (bad) { store.set('opening', null); toast(`Lần trước ứng dụng bị tắt khi đang mở ${bad}. Tệp có thể quá lớn so với bộ nhớ máy.`); } }
 self.__kmz = { get s() { return { doc, sel, pts, tool, me, cost: draw.cost }; }, map, load, near, opt, soon, setBase };
 }
