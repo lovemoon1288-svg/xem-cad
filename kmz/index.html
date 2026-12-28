@@ -28,12 +28,14 @@ header button{padding:0 12px;font-weight:600}
 #map .leaflet-tile{overflow:hidden}#map .leaflet-tile img{position:absolute;max-width:none!important;max-height:none!important}
 .leaflet-control-attribution{font-size:10px;line-height:1.3;max-width:62vw;background:#ffffffb8!important;color:#0e1a24!important}.leaflet-control-scale-line{font-size:11px;color:#0e1a24}
 .fl{position:absolute;right:12px;background:#fff;color:var(--blue);border-radius:12px;width:48px;height:48px;padding:12px;box-shadow:0 2px 12px #0006;z-index:3}.fl svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#fit{bottom:12px}#full{bottom:72px}#gps{bottom:132px}#gps[aria-pressed=true]{background:var(--blue);color:#fff}#full .o,.full #full .i{display:none}.full #full .o{display:inline}
+#fit{bottom:12px}#full{bottom:72px}#gps{bottom:132px}#dirB{bottom:192px}#dirB[aria-pressed=true],#gps[aria-pressed=true]{background:var(--blue);color:#fff}#full .o,.full #full .i{display:none}.full #full .o{display:inline}
 nav{display:grid;grid-template-columns:repeat(6,1fr);color:#fff;padding:0 env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
 nav button{padding:7px 0 6px;font-size:13px;line-height:1.2}nav svg{display:block;margin:0 auto 3px;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}nav [aria-pressed=true]{background:#fff;color:var(--blue);font-weight:700}
 #panel{background:var(--bg);padding:8px 16px 10px;max-height:44vh;overflow-y:auto;overscroll-behavior:contain}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.seg{display:flex;flex:1;background:var(--soft);border-radius:10px;padding:3px}.seg button{flex:1;min-height:40px;font-size:14px;border-radius:8px;padding:0 4px}.seg [aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
 #ttl{display:flex;align-items:flex-start;gap:8px}#closeS{flex:none;width:44px;padding:0}#big{flex:1;font-size:24px;font-weight:700;line-height:1.25;margin:6px 0 2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}#det{color:var(--dim);font-size:14px;white-space:pre-line;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#arr{flex:none;width:34px;height:34px;color:var(--act);margin-top:4px}#arr svg,#steps svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}#steps svg{flex:none;width:24px;height:24px;color:var(--act)}#gmD{display:inline-block;padding:10px 0 4px;font-size:14px}
+#alts{flex-wrap:nowrap;margin-top:8px}#alts button{flex:1;background:var(--soft);border-radius:10px;font-size:15px;font-weight:600;line-height:1.2;padding:4px}#alts small{display:block;font-weight:400;font-size:13px}#alts [aria-pressed=true]{background:var(--blue);color:#fff}
 .rich{font-size:15px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.rich:not(:empty){margin-top:8px;border-top:1px solid var(--line);padding-top:8px}.rich img{max-width:100%;max-height:220px;border-radius:8px;display:block;margin:6px 0}.rich table{border-collapse:collapse;width:100%}.rich td,.rich th{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top;font-size:14px}.rich .t{white-space:pre-line}
 .b{background:var(--soft);color:var(--act);border-radius:10px;padding:0 14px;font-weight:600;font-size:15px}.p{background:var(--blue);color:#fff}a.b{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
 .sheet{position:fixed;inset:auto 0 0;max-width:640px;margin:0 auto;max-height:82%;display:flex;flex-direction:column;background:var(--bg);border-radius:18px 18px 0 0;padding:6px 16px calc(12px + env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 -8px 40px #0008}
@@ -49,20 +51,22 @@ label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center
 #pic{position:fixed;inset:0;z-index:7;width:100%;background:#000e;padding:max(12px,env(safe-area-inset-top,0px)) 8px max(12px,env(safe-area-inset-bottom,0px))}#pic img{width:100%;height:100%;object-fit:contain}
 /* Toàn màn hình: chỉ còn bản đồ và các nút nổi */
 .full header,.full nav{display:none!important}.full{background:#000}.full .fl{opacity:.78}.full #panel{padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
-.full{--sb:max(12px,env(safe-area-inset-bottom,0px))}.full #fit{bottom:var(--sb)}.full #full{bottom:calc(var(--sb) + 60px)}.full #gps{bottom:calc(var(--sb) + 120px)}.full #toast{top:calc(env(safe-area-inset-top,0px) + 12px)}
+.full{--sb:max(12px,env(safe-area-inset-bottom,0px))}.full #fit{bottom:var(--sb)}.full #full{bottom:calc(var(--sb) + 60px)}.full #gps{bottom:calc(var(--sb) + 120px)}.full #dirB{bottom:calc(var(--sb) + 180px)}.full #toast{top:calc(env(safe-area-inset-top,0px) + 12px)}
 /* Chạy từ màn hình chính: iPhone tính 100% thiếu phần thanh giờ, và làm mờ mép dưới thanh giờ */
 @media(display-mode:standalone){html,body{height:100vh}header{padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:2px}nav{padding-bottom:max(4px,calc(env(safe-area-inset-bottom,0px) - 12px))}}
 @media(prefers-reduced-motion:reduce){#wait i{animation-duration:4s}}
 </style></head><body>
 <header><h1 id="name">Linh_KMZ<small id="sub">Mở tệp KMZ hoặc KML</small></h1><button id="bInfo">Thông tin</button></header>
 <main id="stage"><div id="map" aria-label="Bản đồ"></div>
+<button class="fl" id="dirB" aria-label="Chỉ đường từ vị trí của tôi" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2.5 21.5 12 12 21.5 2.5 12z"/><path d="M9 15v-3.5h6M12.8 9l2.5 2.5-2.5 2.5"/></svg></button>
 <button class="fl" id="gps" aria-label="Vị trí của tôi" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
 <button class="fl" id="full" aria-label="Toàn màn hình" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="i" d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/><path class="o" d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6"/></svg></button>
 <button class="fl" id="fit" aria-label="Xem toàn bộ tệp"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z" stroke-dasharray="3 2.4"/><path d="M8.5 9.5h7v5h-7z"/></svg></button>
 <div id="toast" role="status" hidden></div><div id="wait" hidden><i></i><span id="wt"></span></div></main>
-<section id="panel" hidden><div class="row" id="mrow"><div class="seg" id="modes"></div></div><div id="ttl"><div id="big"></div><button class="b" id="closeS" aria-label="Đóng">✕</button></div><div id="det"></div>
+<section id="panel" hidden><div class="row" id="drow" hidden><div class="seg" id="veh"></div></div><div class="row" id="mrow"><div class="seg" id="modes"></div></div><div class="row" id="alts" hidden></div><div id="ttl"><span id="arr" hidden></span><div id="big"></div><button class="b" id="closeS" aria-label="Đóng">✕</button></div><div id="det"></div>
 <div class="row" id="mbtn" style="margin-top:8px"><button class="b" id="undo">Bỏ điểm cuối</button><button class="b" id="clr">Xóa</button><button class="b" id="copyM">Sao chép</button></div>
-<div class="row" id="sbtn" style="margin-top:8px"><a class="b p" id="dir" target="_blank" rel="noopener">Chỉ đường</a><button class="b" id="zoomS">Phóng tới</button><button class="b" id="copyS">Sao chép</button></div><div id="desc" class="rich"></div><div id="data" class="rich"></div></section>
+<div id="dbox" hidden><div class="row" style="margin-top:8px"><button class="b p" id="goD">Bắt đầu</button><button class="b" id="stepD">Các bước</button><button class="b" id="toD">Đổi điểm</button></div><a id="gmD" target="_blank" rel="noopener">Mở bằng Google Maps (có giọng đọc)</a><div id="steps" hidden></div></div>
+<div class="row" id="sbtn" style="margin-top:8px"><button class="b p" id="dir">Chỉ đường</button><button class="b" id="zoomS">Phóng tới</button><button class="b" id="copyS">Sao chép</button></div><div id="desc" class="rich"></div><div id="data" class="rich"></div></section>
 <nav aria-label="Công cụ">
 <button data-n="open"><svg viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v11z"/></svg>Mở</button>
 <button data-n="lay"><svg viewBox="0 0 24 24"><path d="M4 5h5M4 12h3M4 19h3M7 5v14M11 12h9M11 19h9M12 5h8"/></svg>Danh mục</button>
@@ -73,7 +77,7 @@ label.f{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center
 <div id="shade" hidden></div>
 <section class="sheet" id="s-open" hidden><div><h2>Mở tệp bản đồ</h2><button class="b" data-x>Đóng</button></div>
 <button class="b p" id="pick" style="width:100%;min-height:52px;margin:6px 0;flex:none">Chọn tệp KMZ hoặc KML</button><button class="it" id="guide" style="color:var(--act);font-weight:600"><span>Mở tệp từ Zalo<small>Cách lưu tệp hoặc mở thẳng bằng phím tắt</small></span></button><input type="file" id="file" hidden>
-<p style="font-size:14px;color:var(--dim);margin:6px 0">Tệp được đọc ngay trên máy, không tải lên đâu cả. Chỉ ảnh nền và biểu tượng của khu vực đang xem được tải từ mạng. <b id="off">Đang lưu ứng dụng vào máy để dùng ngoại tuyến.</b></p><div class="list" id="rec"></div></section>
+<p style="font-size:14px;color:var(--dim);margin:6px 0">Tệp được đọc ngay trên máy, không tải lên đâu cả. Chỉ ảnh nền và biểu tượng của khu vực đang xem được tải từ mạng. Khi bạn bấm Chỉ đường, vị trí của bạn và điểm đến được gửi tới máy chủ tìm đường FOSSGIS. <b id="off">Đang lưu ứng dụng vào máy để dùng ngoại tuyến.</b></p><div class="list" id="rec"></div></section>
 <section class="sheet" id="s-guide" hidden><div><h2>Mở tệp từ Zalo</h2><button class="b" data-x>Đóng</button></div><div class="list">
 <p><b>Cách 1, không cần cài gì:</b> trong Zalo, mở tệp KMZ, bấm <b>Chia sẻ</b>, chọn <b>Lưu vào Tệp</b>. Sau đó vào ứng dụng này, bấm <b>Mở</b>, <b>Chọn tệp KMZ hoặc KML</b>.</p>
 <p><b>Cách 2, mở thẳng:</b> dùng phím tắt <b>Linh_Tc-3</b> của ứng dụng xem bản vẽ. Bấm <b>Chia sẻ</b>, chọn <b>Linh_Tc-3</b>. Phím tắt tự nhận ra tệp KMZ và mở trên bản đồ.</p>

@@ -4,7 +4,7 @@ const $ = i => document.getElementById(i), stage = $('stage');
 const nf = (v, d = 2) => (Math.abs(v) < 5e-7 ? 0 : v).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kmz.' + k)) ?? d; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem('kmz.' + k, JSON.stringify(v)); } catch (_) {} } };
-const opt = { base: 'sat', cm: '', lb: 'a', op: '1', sn: '1', ...store.get('opt', {}) };
+const opt = { base: 'sat', cm: '', lb: 'a', op: '1', sn: '1', veh: 'auto', ...store.get('opt', {}) };
 let doc = null, tool = '', mode = 'len', pts = [], sel = null, me = null, name = '';
 
 // ---------- Bản đồ và ảnh nền ----------
@@ -170,13 +170,13 @@ function pick(l, h) {
     if (!go) { const g = l.g[0]; if (g.t === 2) { const c = mid(g.bb); go = [c.lng, c.lat]; } else go = [g.r[0].ll[0], g.r[0].ll[1]]; }
   }
   if (me) T.push(`Cách vị trí của bạn ${far(Geo.dist(me.lng, me.lat, ...go))}`);
-  sel.at = L.latLng(go[1], go[0]); $('big').textContent = title(l); $('det').textContent = T.join('\n'); $('dir').href = `https://www.google.com/maps/dir/?api=1&destination=${go[1].toFixed(7)},${go[0].toFixed(7)}`;
+  sel.at = L.latLng(go[1], go[0]); $('big').textContent = title(l); $('det').textContent = T.join('\n');
   $('desc').replaceChildren(rich(l.desc, l.file)); const D = l.data || []; $('data').replaceChildren(); if (D.length) { const t = document.createElement('table'); for (const [k, v] of D) { const r = t.insertRow(), a = document.createElement('th'); a.textContent = k; r.append(a); r.insertCell().append(rich(v, l.file)); } $('data').append(t); }
   panel(); $('panel').scrollTop = 0; soon();
 }
 const far = d => d < 1000 ? nf(d, 0) + ' m' : nf(d / 1000, 2) + ' km';
 function unpick() { sel = null; panel(); soon(); }
-$('closeS').onclick = unpick; $('zoomS').onclick = () => { if (sel) zoomTo([sel.l.bb], 18); };
+$('closeS').onclick = () => tool ? setTool('') : unpick(); $('zoomS').onclick = () => { if (sel) zoomTo([sel.l.bb], 18); };
 $('copyS').onclick = () => { if (!sel) return; const l = sel.l; clip([title(l), $('det').textContent, $('desc').innerText.trim(), ...(l.data || []).map(r => r.join('\t'))].filter(Boolean).join('\n')); };
 async function clip(s) { try { await navigator.clipboard.writeText(s); toast('Đã sao chép'); } catch (_) { toast('Không sao chép được. Hãy nhấn giữ vào nội dung để chọn.'); } }
 
@@ -210,20 +210,100 @@ function measure() {
   $('big').textContent = B; $('det').textContent = T;
 }
 function snap(ll) { if (opt.sn === '1') { const h = near(ll, true); if (h) { const p = onSeg(h), z = h.r.z; return { lng: p[0], lat: p[1], n: h.l.g[0].t === 0 ? `điểm ${h.l.name || ''}`.trim() : h.t ? 'trên đường' : 'đỉnh', z: z ? z[h.i / 2] : 0 }; } } return { lng: ll.lng, lat: ll.lat, n: 'tự do' }; }
-function panel() { $('panel').hidden = !tool && !sel; $('mrow').hidden = $('mbtn').hidden = !tool; $('closeS').hidden = $('sbtn').hidden = $('desc').hidden = $('data').hidden = !!tool; }
-function setTool(t, keep) { tool = t; if (t) sel = null; if (!t) pts = []; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.n === t)); document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode)); map.doubleClickZoom[t ? 'disable' : 'enable'](); measure(); if (!keep) { panel(); soon(); } }
+function panel() { $('panel').hidden = !tool && !sel; $('mrow').hidden = $('mbtn').hidden = tool !== 'mea'; $('dbox').hidden = tool !== 'dir'; if (tool !== 'dir') $('drow').hidden = $('alts').hidden = $('arr').hidden = true; $('closeS').hidden = tool === 'mea'; $('sbtn').hidden = $('desc').hidden = $('data').hidden = !!tool; }
+function setTool(t, keep) { tool = t; if (t) sel = null; if (t !== 'mea') pts = []; if (t !== 'dir') dirEnd(); $('dirB').setAttribute('aria-pressed', t === 'dir'); document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.n === t)); document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode)); map.doubleClickZoom[t === 'mea' ? 'disable' : 'enable'](); measure(); if (t === 'dir') { way(); road(); } if (!keep) { panel(); soon(); } }
 $('modes').onclick = e => { const m = e.target.dataset.m; if (m) { mode = m; pts = []; setTool('mea'); } };
 $('undo').onclick = () => { pts.pop(); measure(); }; $('clr').onclick = () => { pts = []; measure(); };
 $('copyM').onclick = () => { const v = !!opt.cm; clip((mode === 'xy' ? '' : $('big').textContent + '\n' + $('det').textContent + '\n') + `Điểm\tVĩ độ\tKinh độ${v ? '\tN (m)\tE (m)' : ''}\n` + pts.map((p, i) => { const q = vn(p.lng, p.lat); return [i + 1, p.lat.toFixed(7), p.lng.toFixed(7), ...(q ? [nf(q[0]), nf(q[1])] : [])].join('\t'); }).join('\n') + (v ? '\n' + vnName() : '')); };
-map.on('click', e => { if (tool === 'mea') { pts.push(snap(e.latlng)); return measure(); } const h = near(e.latlng); if (h) pick(h.l, h); else if (sel) unpick(); });
+map.on('click', e => { if (tool === 'dir') return dirTap(e); if (tool === 'mea') { pts.push(snap(e.latlng)); return measure(); } const h = near(e.latlng); if (h) pick(h.l, h); else if (sel) unpick(); });
 
 // ---------- Định vị ----------
 const gg = L.layerGroup().addTo(map), sg = L.svg({ pane: 'gps', padding: .5 }); let watch = null, first = false;
 function gps(on) { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; me = null; gg.clearLayers(); $('gps').setAttribute('aria-pressed', on); if (!on) return;
   if (!navigator.geolocation) { gps(false); return toast('Máy này không hỗ trợ định vị.'); } first = true;
-  watch = navigator.geolocation.watchPosition(p => { const c = p.coords; me = L.latLng(c.latitude, c.longitude); gg.clearLayers(); const s = { renderer: sg, pane: 'gps', interactive: false }; L.circle(me, { ...s, radius: c.accuracy, color: '#2f7de1', weight: 1, fillOpacity: .15 }).addTo(gg); L.circleMarker(me, { ...s, radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(gg); if (first) { first = false; map.setView(me, Math.max(map.getZoom(), 16)); toast(`Sai số định vị khoảng ${nf(c.accuracy, 0)} m\n${pos(me.lng, me.lat)}`); } },
-    e => { if (e.code === 1) { gps(false); toast('Chưa được phép dùng vị trí. Trên iPhone, vào Cài đặt, Quyền riêng tư và bảo mật, Dịch vụ định vị, Trang web Safari, chọn Khi dùng ứng dụng.'); } else if (!me) toast('Chưa bắt được vị trí. Hãy ra chỗ thoáng và chờ thêm.'); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }); }
-$('gps').onclick = () => { if (watch === null) return gps(true); if (me && map.latLngToContainerPoint(me).distanceTo(map.getSize().divideBy(2)) > 40) return map.setView(me, Math.max(map.getZoom(), 16)); gps(false); };
+  watch = navigator.geolocation.watchPosition(p => { const c = p.coords; me = L.latLng(c.latitude, c.longitude); gg.clearLayers(); const s = { renderer: sg, pane: 'gps', interactive: false }; L.circle(me, { ...s, radius: c.accuracy, color: '#2f7de1', weight: 1, fillOpacity: .15 }).addTo(gg); L.circleMarker(me, { ...s, radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(gg); if (tool === 'dir') { first = false; onFix(c.accuracy); } if (first) { first = false; map.setView(me, Math.max(map.getZoom(), 16)); toast(`Sai số định vị khoảng ${nf(c.accuracy, 0)} m\n${pos(me.lng, me.lat)}`); } },
+    e => { if (e.code === 1) { gps(false); if (R?.need) { R.need = false; R.err = 'Chưa được phép dùng vị trí của bạn.'; way(); } toast('Chưa được phép dùng vị trí. Trên iPhone, vào Cài đặt, Quyền riêng tư và bảo mật, Dịch vụ định vị, Trang web Safari, chọn Khi dùng ứng dụng.'); } else if (!me) toast('Chưa bắt được vị trí. Hãy ra chỗ thoáng và chờ thêm.'); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }); }
+$('gps').onclick = () => { if (watch === null) return gps(true); if (R?.go) { R.free = false; if (me) map.setView(me, Math.max(map.getZoom(), 16)); return; } if (me && map.latLngToContainerPoint(me).distanceTo(map.getSize().divideBy(2)) > 40) return map.setView(me, Math.max(map.getZoom(), 16)); gps(false); };
+
+// ---------- Chỉ đường từ vị trí của tôi ----------
+// Tìm đường bằng máy chủ Valhalla của FOSSGIS (dữ liệu OpenStreetMap). Chỉ gửi tọa độ hiện tại và điểm đến, và chỉ khi người dùng yêu cầu
+map.createPane('dir').style.zIndex = 610; map.getPane('dir').style.pointerEvents = 'none';
+const RT = 'https://valhalla1.openstreetmap.de/route', dg = L.layerGroup().addTo(map), sd = L.svg({ pane: 'dir', padding: .5 }), VEH = [['auto', 'Ô tô', 'driving'], ['motor_scooter', 'Xe máy', 'two-wheeler'], ['pedestrian', 'Đi bộ', 'walking']];
+let R = null, lastAsk = 0, lock = null; // R: { to, list, i: tuyến đang chọn, go: đang dẫn đường, k, s: vị trí trên tuyến }
+$('veh').innerHTML = VEH.map(([k, t]) => `<button data-v="${k}">${t}</button>`).join('');
+const km = d => d < 995 ? nf(Math.round(d / 10) * 10, 0) + ' m' : nf(d / 1000, 1) + ' km', dur = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + ' phút' : `${Math.floor(m / 60)} giờ${m % 60 ? ` ${m % 60} phút` : ''}`; }, clock = s => new Date(Date.now() + s * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+// Lời chỉ dẫn theo mã rẽ của Valhalla: [câu, góc mũi tên]; góc null là ký hiệu riêng
+const SAY = { 4: ['Đến nơi', 'x'], 5: ['Đến nơi, điểm đến ở bên phải', 'x'], 6: ['Đến nơi, điểm đến ở bên trái', 'x'], 7: ['Đi tiếp', 0], 8: ['Đi thẳng', 0], 9: ['Rẽ chếch phải', 45], 10: ['Rẽ phải', 90], 11: ['Rẽ ngoặt phải', 135], 12: ['Quay đầu', 180], 13: ['Quay đầu', 180], 14: ['Rẽ ngoặt trái', -135], 15: ['Rẽ trái', -90], 16: ['Rẽ chếch trái', -45], 17: ['Đi thẳng vào đường nhánh', 0], 18: ['Vào đường nhánh bên phải', 45], 19: ['Vào đường nhánh bên trái', -45], 20: ['Ra lối rẽ bên phải', 45], 21: ['Ra lối rẽ bên trái', -45], 22: ['Đi thẳng ở chỗ đường tách', 0], 23: ['Đi theo nhánh bên phải', 45], 24: ['Đi theo nhánh bên trái', -45], 25: ['Nhập làn', 0], 26: ['Vào vòng xuyến', 'o'], 27: ['Ra khỏi vòng xuyến', 45], 28: ['Lên phà', 0], 29: ['Rời phà', 0], 37: ['Nhập làn sang phải', 45], 38: ['Nhập làn sang trái', -45] };
+function say(m) {
+  const n = (m.begin_street_names || m.street_names || []).slice(0, 2).join(' / '), to = (m.sign?.exit_toward_elements || []).map(e => e.text).slice(0, 2).join(', '), [t, a] = SAY[m.type] || (m.type < 4 ? ['Xuất phát', 0] : ['Đi tiếp', 0]);
+  if (m.type >= 4 && m.type <= 6) return [t, a]; return [t + (m.type === 26 && m.roundabout_exit_count ? `, ra ở lối thứ ${m.roundabout_exit_count}` : '') + (n ? (m.type < 9 || m.type === 22 ? ' theo ' : ' vào ') + n : '') + (to ? `, hướng ${to}` : ''), a];
+}
+const arrow = a => `<svg viewBox="0 0 24 24"${typeof a === 'number' ? ` style="transform:rotate(${a}deg)"` : ''}>${a === 'x' ? '<path d="M12 21c-4-6-6-9-6-12a6 6 0 0 1 12 0c0 3-2 6-6 12z"/><circle cx="12" cy="9" r="1.6"/>' : a === 'o' ? '<circle cx="12" cy="11" r="5"/><path d="M12 22v-6M16 7l4-4M15.5 3H20v4.5"/>' : '<path d="M12 21V4M5.5 10.5 12 4l6.5 6.5"/>'}</svg>`;
+function trace(t) { // Một tuyến của máy chủ: giải mã đường (polyline 6 số lẻ), cộng dồn chiều dài
+  const ll = [], st = []; for (const g of t.legs) { const b = ll.length, s = g.shape; let i = 0, x = 0, y = 0; const v = () => { let r = 0, h = 0, c; do { c = s.charCodeAt(i++) - 63; r |= (c & 31) << h; h += 5; } while (c >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { y += v(); x += v(); ll.push([y / 1e6, x / 1e6]); } for (const m of g.maneuvers) { const [n, a] = say(m); st.push({ n, a, at: b + m.begin_shape_index, sec: m.time }); } }
+  const cum = new Float64Array(ll.length); for (let i = 1; i < ll.length; i++) cum[i] = cum[i - 1] + Geo.dist(ll[i - 1][1], ll[i - 1][0], ll[i][1], ll[i][0]); const q = t.summary; return { ll, st, cum, len: cum[cum.length - 1], sec: q.time, tag: [q.has_toll && 'có trạm thu phí', q.has_highway && 'có đường cao tốc', q.has_ferry && 'có phà'].filter(Boolean) };
+}
+function dirTo(to) { dirEnd(); R = { to, i: 0, off: 0 }; setTool('dir'); if (to) ask(); }
+function dirEnd() { if (R) { R.ctl?.abort(); awake(false); } R = null; dg.clearLayers(); }
+async function awake(on) { try { if (on) lock = await navigator.wakeLock?.request('screen'); else { lock?.release(); lock = null; } } catch (_) {} } // giữ màn hình sáng khi dẫn đường
+document.addEventListener('visibilitychange', () => { if (!document.hidden && R?.go) awake(true); });
+async function ask(re) { // re: đang dẫn đường mà đi chệch tuyến nên tìm lại
+  const r = R; if (!r?.to) return; if (!me) { r.need = true; r.err = ''; if (watch === null) gps(true); return way(); }
+  r.need = false; r.ctl?.abort(); const c = r.ctl = new AbortController(), live = () => R === r && r.ctl === c; r.busy = true; r.err = ''; if (!re) { r.list = null; r.go = r.done = false; dg.clearLayers(); } way(); let late = false, tm;
+  try {
+    const w = 1100 - (Date.now() - lastAsk); if (w > 0) await new Promise(q => setTimeout(q, w)); if (!live()) return; lastAsk = Date.now(); tm = setTimeout(() => { late = true; c.abort(); }, 20000); // máy chủ cho tối đa 1 yêu cầu mỗi giây
+    const f = v => +v.toFixed(6), q = { locations: [{ lat: f(me.lat), lon: f(me.lng) }, { lat: f(r.to.lat), lon: f(r.to.lng) }], costing: opt.veh, units: 'kilometers', ...(opt.veh === 'motor_scooter' ? { costing_options: { motor_scooter: { top_speed: 60 } } } : {}), ...(re ? {} : { alternates: 2 }) };
+    const a = await fetch(`${RT}?json=${encodeURIComponent(JSON.stringify(q))}`, { signal: c.signal, credentials: 'omit' }), j = await a.json().catch(() => null); if (!live()) return;
+    if (!a.ok || !j?.trip) throw new Kml.Bad(a.status === 429 ? 'Máy chủ tìm đường đang bận. Hãy chờ vài giây rồi thử lại.' : { 171: 'Trên bản đồ không có đường nào ở gần vị trí của bạn hoặc gần điểm đến.', 442: `Không có đường nối tới điểm này bằng ${VEH.find(v => v[0] === opt.veh)[1].toLowerCase()}.`, 154: 'Điểm đến quá xa so với giới hạn của máy chủ tìm đường.' }[j?.error_code] || 'Máy chủ tìm đường báo lỗi. Hãy thử lại sau.');
+    r.list = [j.trip, ...(j.alternates || []).map(x => x.trip)].map(trace); r.i = r.k = r.s = r.off = 0; r.busy = false; way(); road(); if (!re) frame();
+  } catch (x) { if (!live() || (c.signal.aborted && !late)) return; r.busy = false; const m = x instanceof Kml.Bad ? x.message : late ? 'Máy chủ tìm đường trả lời quá lâu. Hãy thử lại.' : 'Không kết nối được máy chủ tìm đường. Chức năng này cần có mạng.'; if (!(x instanceof Kml.Bad) && !(x instanceof TypeError) && !late) console.error(x); if (r.list) toast('Chưa tìm lại được đường. ' + m); else r.err = m; way(); }
+  finally { clearTimeout(tm); }
+}
+const gapEnd = w => { const e = w.ll[w.ll.length - 1]; return Geo.dist(e[1], e[0], R.to.lng, R.to.lat); };
+function road() { // Vẽ các tuyến; đoạn chưa có đường nối bằng nét chấm
+  dg.clearLayers(); if (!R?.to) return; const s = { renderer: sd, pane: 'dir', interactive: false, lineCap: 'round', lineJoin: 'round', smoothFactor: 1.2 }, dot = { ...s, color: '#1a73e8', weight: 5, dashArray: '1 9' }, to = [R.to.lat, R.to.lng], w = R.list?.[R.i];
+  R.list?.forEach((q, i) => { if (i !== R.i) for (const [c, k] of [['#fff', 9], ['#8494a3', 6]]) L.polyline(q.ll, { ...s, color: c, weight: k }).addTo(dg); });
+  if (w) { for (const [c, k] of [['#fff', 11], ['#1a73e8', 7]]) L.polyline(w.ll, { ...s, color: c, weight: k, opacity: 1 }).addTo(dg); if (gapEnd(w) > 15) L.polyline([w.ll[w.ll.length - 1], to], dot).addTo(dg); if (me && !R.go && Geo.dist(me.lng, me.lat, w.ll[0][1], w.ll[0][0]) > 15) L.polyline([me, w.ll[0]], dot).addTo(dg); }
+  L.marker(to, { pane: 'dir', interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [30, 40], iconAnchor: [15, 39], html: '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39C5 25 1.5 20 1.5 14a13.5 13.5 0 0 1 27 0c0 6-3.5 11-13.5 25z" fill="#d8232a" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>' }) }).addTo(dg);
+}
+function frame() { map.invalidateSize({ pan: false, animate: false }); const w = R?.list?.[R.i]; if (w) map.fitBounds(L.latLngBounds(w.ll).extend(me || w.ll[0]).extend([R.to.lat, R.to.lng]), { paddingTopLeft: [30, 46], paddingBottomRight: [70, 30], maxZoom: 18, animate: false }); }
+function rest() { // Phần còn lại của tuyến tính từ vị trí hiện tại
+  const w = R.list[R.i], s = R.s || 0; let j = 0; while (j < w.st.length - 1 && w.cum[w.st[j + 1].at] <= s) j++; const a = w.cum[w.st[j].at], b = j < w.st.length - 1 ? w.cum[w.st[j + 1].at] : w.len, f = b > a ? Math.min(1, Math.max(0, (s - a) / (b - a))) : 1;
+  return { j, next: w.st[j + 1], to: b - s, after: w.st[j + 2], len: Math.max(0, w.len - s), sec: w.st[j].sec * (1 - f) + w.st.slice(j + 1).reduce((t, q) => t + q.sec, 0) };
+}
+function way() { // Nội dung bảng chỉ đường
+  if (!R || tool !== 'dir') return; const w = R.list?.[R.i], set = (b, t, a) => { $('big').textContent = b; $('det').textContent = t; $('arr').innerHTML = a === undefined ? '' : arrow(a); $('arr').hidden = a === undefined; }, to = R.to && `Đến: ${R.to.n}`;
+  document.querySelectorAll('#veh button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === opt.veh)); $('drow').hidden = !!R.go; $('goD').hidden = !w && !R.err; $('goD').textContent = R.err ? 'Thử lại' : R.go ? 'Dừng' : 'Bắt đầu'; $('stepD').hidden = !w; $('stepD').setAttribute('aria-pressed', !!R.open); $('stepD').textContent = R.open ? 'Ẩn các bước' : 'Các bước'; $('toD').hidden = !R.to || !!R.go; $('gmD').hidden = !R.to || !!R.go;
+  if (R.to) $('gmD').href = `https://www.google.com/maps/dir/?api=1&destination=${R.to.lat.toFixed(7)},${R.to.lng.toFixed(7)}&travelmode=${VEH.find(v => v[0] === opt.veh)[2]}`;
+  const L2 = w && !R.go && R.list.length > 1; $('alts').hidden = !L2; $('alts').innerHTML = L2 ? R.list.map((q, i) => `<button data-a="${i}" aria-pressed="${i === R.i}">${dur(q.sec)}<small>${km(q.len)}</small></button>`).join('') : '';
+  if (!R.to) set('Chọn điểm đến', doc ? 'Chạm vào bản đồ, hoặc bấm Tìm để chọn theo tên trong tệp.' : 'Chạm vào điểm cần đến trên bản đồ.');
+  else if (R.need) set('Đang bắt vị trí của bạn', to); else if (R.err) set('Chưa tìm được đường', `${to}\n${R.err}`); else if (!w) set('Đang tìm đường', to);
+  else if (R.done) set('Đã hết đường đi', `${to}\n${me ? `Điểm đến cách bạn ${far(Geo.dist(me.lng, me.lat, R.to.lng, R.to.lat))} theo đường thẳng.` : ''}`, 'x');
+  else if (R.go) { const q = rest(); set(q.next ? `${km(q.to)} nữa: ${q.next.n}` : 'Sắp đến nơi', `${q.after ? `Sau đó: ${q.after.n}\n` : ''}Còn ${km(q.len)}, ${dur(q.sec)}, đến lúc ${clock(q.sec)}${R.off ? '\nBạn đang ở ngoài tuyến.' : ''}${R.busy ? '\nĐang tìm lại đường.' : ''}`, q.next ? q.next.a : 'x'); }
+  else { const g = gapEnd(w); set(`${dur(w.sec)} (${km(w.len)})`, [`${to}, lúc ${clock(w.sec)}`, w.tag.length && w.tag.join(', ').replace(/^./, c => c.toUpperCase()), g > 30 && `Cuối đường còn cách điểm đến ${far(g)}, bản đồ chưa có đường vào tận nơi.`, 'Thời gian chưa tính ùn tắc. Dữ liệu đường: © OpenStreetMap, máy chủ FOSSGIS.'].filter(Boolean).join('\n')); }
+  $('steps').hidden = !w || !R.open; if (w && R.open) { const j = R.go ? rest().j : -1; $('steps').innerHTML = w.st.map((q, i) => i < j ? '' : `<button class="it" data-s="${i}">${arrow(q.a)}<span>${esc(q.n)}${i < w.st.length - 1 ? `<small>${km(w.cum[w.st[i + 1].at] - w.cum[q.at])}</small>` : ''}</span></button>`).join(''); }
+}
+function where(w, k0) { // Hình chiếu của vị trí hiện tại lên tuyến; ưu tiên đoạn ngay phía trước để không nhảy sang nhánh khác
+  const X = 111320 * Math.cos(me.lat * Math.PI / 180), Y = 110574, n = w.ll.length, run = (a, b) => { let o = { d: Infinity, k: a, s: w.cum[a] }; for (let i = a; i < b; i++) { const p = w.ll[i], q = w.ll[i + 1], x = (p[1] - me.lng) * X, y = (p[0] - me.lat) * Y, u = (q[1] - p[1]) * X, v = (q[0] - p[0]) * Y, l = u * u + v * v, t = l ? Math.max(0, Math.min(1, -(x * u + y * v) / l)) : 0, d = Math.hypot(x + u * t, y + v * t); if (d < o.d) o = { d, k: i, s: w.cum[i] + (w.cum[i + 1] - w.cum[i]) * t }; } return o; };
+  const a = Math.max(0, k0 - 5); let b = a; while (b < n - 1 && w.cum[b] < w.cum[k0] + 3000) b++; const o = run(a, b); return o.d <= 60 ? o : run(0, n - 1);
+}
+function onFix(acc) { // Mỗi lần có vị trí mới
+  if (!R) return; if (R.need) return ask(); if (!R.go || !R.list) return; const w = R.list[R.i], p = where(w, R.k || 0);
+  if (p.d <= Math.max(60, acc * 1.5)) { R.off = 0; R.k = p.k; R.s = p.s; } else if (++R.off >= 3 && !R.busy && Date.now() - lastAsk > 20000) ask(true);
+  if (!R.off && w.len - R.s < 30) { R.go = false; R.done = true; awake(false); } if (!R.free && !map.touchZoom?._zooming) map.setView(me, map.getZoom()); way();
+}
+function dirTap(e) { // Chạm bản đồ: chọn điểm đến, hoặc chọn tuyến khác
+  if (!R.to) { const s = snap(e.latlng); return dirTo({ lat: s.lat, lng: s.lng, n: /^điểm ./.test(s.n) ? s.n.slice(5) : 'Điểm đã chọn' }); } if (!R.list || R.go || R.list.length < 2) return;
+  const c = e.layerPoint; let b = 18, h = -1; R.list.forEach((w, i) => { const P = w.ll.map(p => map.latLngToLayerPoint(p)); for (let k = 1; k < P.length; k++) { const d = L.LineUtil.pointToSegmentDistance(c, P[k - 1], P[k]); if (d < b - (i === R.i ? 0 : .5)) { b = d; h = i; } } }); if (h >= 0 && h !== R.i) { R.i = h; road(); way(); }
+}
+$('dir').onclick = () => { if (sel) dirTo({ lat: sel.at.lat, lng: sel.at.lng, n: title(sel.l) }); };
+$('dirB').onclick = () => tool === 'dir' ? setTool('') : dirTo(sel ? { lat: sel.at.lat, lng: sel.at.lng, n: title(sel.l) } : null);
+$('veh').onclick = e => { const v = e.target.dataset.v; if (v && R) { opt.veh = v; store.set('opt', opt); R.to ? ask() : way(); } };
+$('alts').onclick = e => { const b = e.target.closest('[data-a]'); if (b) { R.i = +b.dataset.a; road(); way(); frame(); } };
+$('steps').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { const w = R.list[R.i]; R.free = true; map.setView(w.ll[w.st[b.dataset.s].at], Math.max(17, map.getZoom())); } };
+$('stepD').onclick = () => { R.open = !R.open; way(); }; $('toD').onclick = () => dirTo(null);
+$('goD').onclick = () => { if (R.err) return ask(); if (R.go) { R.go = false; awake(false); way(); road(); return frame(); } R.go = true; R.done = R.free = false; R.k = R.s = R.off = 0; awake(true); if (watch === null) gps(true); way(); road(); map.invalidateSize({ pan: false, animate: false }); if (me) { map.setView(me, 17, { animate: false }); onFix(0); } };
+map.on('dragstart', () => { if (R?.go) R.free = true; });
 
 // ---------- Khung nhìn ----------
 function zoomTo(B, max = 19) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const q of B) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[2]); d = Math.max(d, q[3]); } if (a <= c) map.fitBounds([[Geo.lat(d), Geo.lon(a)], [Geo.lat(b), Geo.lon(c)]], { padding: [34, 34], maxZoom: max, animate: false }); }
@@ -241,7 +321,7 @@ map.on('moveend', () => { if (doc && name) { const c = map.getCenter(); store.se
 let sheet = null; const show = id => { if (sheet) sheet.hidden = true; sheet = id ? $('s-' + id) : null; if (sheet) sheet.hidden = false; $('shade').hidden = !sheet; };
 $('shade').onclick = () => show(); document.addEventListener('click', e => { if (e.target.closest('[data-x]')) show(); }); document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('pic').hidden) return $('pic').click(); if (!sheet && document.body.classList.contains('full')) setFull(false, true); show(); } });
 let tt; function toast(s) { $('toast').textContent = s; $('toast').style.whiteSpace = 'pre-line'; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 6000); }
-document.querySelector('nav').onclick = e => { const n = e.target.closest('button')?.dataset.n; if (!n) return; if (n === 'mea') { pts = []; return setTool(tool ? '' : 'mea'); } if (n === 'open') recents(); if ((n === 'lay' || n === 'find') && !doc) { recents(); toast('Hãy mở một tệp trước.'); return show('open'); } if (n === 'lay') tree(); if (n === 'base') bases(); if (n === 'find') find(); show(n); };
+document.querySelector('nav').onclick = e => { const n = e.target.closest('button')?.dataset.n; if (!n) return; if (n === 'mea') { pts = []; return setTool(tool === 'mea' ? '' : 'mea'); } if (n === 'open') recents(); if ((n === 'lay' || n === 'find') && !doc) { recents(); toast('Hãy mở một tệp trước.'); return show('open'); } if (n === 'lay') tree(); if (n === 'base') bases(); if (n === 'find') find(); show(n); };
 function bases() { $('bl').innerHTML = Object.entries(BASE).map(([k, [n, s]]) => `<label class="it"><span>${n}<small>${s}</small></span><input type="radio" name="base" value="${k}" ${opt.base === k ? 'checked' : ''}></label>`).join(''); }
 $('bl').onchange = e => { setBase(e.target.value); show(); };
 
@@ -258,12 +338,12 @@ const boxes = n => n.kids ? n.kids.flatMap(boxes) : [n.bb];
 $('ll').onclick = e => { const b = e.target.closest('button'); if (!b) return; const s = b.dataset; if (s.o) { const n = nodes[s.o]; n.open = !n.open; tree(); } else if (s.m) { const n = nodes[s.m]; n.lim = (n.lim || 200) + 500; tree(); } else if (s.g) { const n = nodes[s.g]; if (n.kids) { zoomTo(boxes(n)); show(); } else open(n); } };
 $('ll').onchange = e => { const i = e.target.dataset.c; if (i) { turn(nodes[i], e.target.checked); redo(); } };
 $('lon').onclick = () => { turn(doc.root, true); redo(); }; $('loff').onclick = () => { turn(doc.root, false); redo(); }; $('lres').onclick = () => { doc.leaves.forEach(l => l.on = l.on0); redo(); };
-function open(l) { document.activeElement?.blur(); l.on = true; show(); zoomTo([l.bb], 18); pick(l); }
+function open(l) { document.activeElement?.blur(); const d = tool === 'dir' && !R.to; l.on = true; show(); zoomTo([l.bb], 18); pick(l); if (d) $('dir').click(); } // đang chọn điểm đến thì dùng luôn đối tượng vừa tìm
 
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'); let hits = [];
 function find() { const q = plain($('fq').value.trim()); hits = []; if (q) { const b = []; for (const l of doc.leaves) { l.pn ??= plain(l.name); if (l.pn.includes(q)) hits.push(l); else if (b.length < 200 && ((l.desc && plain(l.desc.replace(/<[^>]*>/g, ' ')).includes(q)) || l.data.some(r => plain(r[1]).includes(q)))) b.push(l); if (hits.length >= 200) break; } hits = [...hits, ...b].slice(0, 200); } $('fl').innerHTML = hits.map((l, j) => `<button class="it" data-h="${j}"><span>${esc(title(l))}<small>${esc(kind(l) + (trail(l) ? ', ' + trail(l) : ''))}</small></span></button>`).join('') || (q ? '<p>Không tìm thấy trong tệp đang mở.</p>' : '<p style="color:var(--dim)">Gõ có dấu hoặc không dấu đều được.</p>'); }
 $('fq').oninput = find; $('fl').onclick = e => { const b = e.target.closest('[data-h]'); if (b) open(hits[b.dataset.h]); };
-for (const k of ['cm', 'lb', 'op', 'sn']) { const e = $('o-' + k); e.value = opt[k]; if (e.selectedIndex < 0) { e.selectedIndex = 0; opt[k] = e.value; } e.onchange = () => { opt[k] = e.value; store.set('opt', opt); if (tool) measure(); else if (sel) pick(sel.l, sel.h); soon(); }; }
+for (const k of ['cm', 'lb', 'op', 'sn']) { const e = $('o-' + k); e.value = opt[k]; if (e.selectedIndex < 0) { e.selectedIndex = 0; opt[k] = e.value; } e.onchange = () => { opt[k] = e.value; store.set('opt', opt); if (tool === 'mea') measure(); else if (sel) pick(sel.l, sel.h); soon(); }; }
 $('wipe').onclick = async () => { try { await caches.delete('xem-kmz-nen'); toast('Đã xóa ảnh nền đã lưu.'); } catch (_) { toast('Không xóa được.'); } show(); };
 $('bInfo').onclick = () => { if (!doc) { recents(); return show('open'); } const n = [0, 0, 0]; doc.leaves.forEach(l => l.g?.forEach(g => n[g.t]++)); const r = [['Tệp', name], ['Tên trong tệp', doc.title], ['Số điểm', n[0].toLocaleString('vi-VN')], ['Số đường', n[1].toLocaleString('vi-VN')], ['Số vùng', n[2].toLocaleString('vi-VN')], ['Số ảnh phủ', doc.over.length.toLocaleString('vi-VN')], ['Hệ tọa độ', 'WGS-84, kinh độ và vĩ độ']], m = Object.entries(doc.notes); $('inf').innerHTML = r.filter(q => q[1]).map(([a, b]) => `<div class="it"><span><small>${esc(a)}</small>${esc(b)}</span></div>`).join('') + (m.length ? '<h2 style="font-size:16px;color:var(--red)">Chưa hiển thị được</h2>' + m.map(([a, b]) => `<div class="it"><span>${esc(a)}</span><b>${b.toLocaleString('vi-VN')}</b></div>`).join('') : '<p>Mọi đối tượng đều đã được hiển thị.</p>') + '<div class="rich" id="rd"></div>'; $('rd').append(rich(doc.root.desc, '')); show('info'); };
 
@@ -304,5 +384,5 @@ const bad = store.get('opening', null), last = index()[0], view = store.get('vie
 if (location.hash === '#nhan') inbox();
 else if (last && !bad) { if (view && view.n === last.n) { map.setView(view.c, view.z, { animate: false }); ground(); } idb(s => s.get(last.n)).then(r => r ? load(r.buf, last.n, false, view) : Promise.reject()).catch(() => { ground(); recents(); show('open'); }); }
 else { ground(); recents(); show('open'); if (bad) { store.set('opening', null); toast(`Lần trước ứng dụng bị tắt khi đang mở ${bad}. Tệp có thể quá lớn so với bộ nhớ máy.`); } }
-self.__kmz = { get s() { return { doc, sel, pts, tool, me, cost: draw.cost }; }, map, load, near, opt, soon, setBase };
+self.__kmz = { get s() { return { doc, sel, pts, tool, me, R, cost: draw.cost }; }, map, load, near, opt, soon, setBase };
 }
