@@ -17,4 +17,4 @@ Phát hành theo giấy phép GPL-3.0, vì dùng thư viện đọc DWG [libredw
 - Chưa hiển thị: mô hình 3D, ảnh gắn cố định trên màn hình, liên kết mạng. Ứng dụng liệt kê các mục này trong bảng Thông tin.
 - Linh_Tc tự chuyển tệp KMZ, KML sang Linh_KMZ, nên phím tắt Linh_Tc-3 dùng được cho cả hai loại tệp.
 
-Khi sửa tệp trong `kmz`, tăng số phiên bản `VER` trong `kmz/sw.js`. Thư viện kèm theo: [Leaflet 1.9.4](https://leafletjs.com) (BSD-2-Clause).
+Khi sửa tệp trong `kmz`, tăng số phiên bản `VER` trong `kmz/sw.js`; máy đang mở ứng dụng sẽ hiện thông báo có bản mới, chạm vào là dùng ngay. Thư viện kèm theo: [Leaflet 1.9.4](https://leafletjs.com) (BSD-2-Clause).

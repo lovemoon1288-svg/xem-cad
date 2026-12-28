@@ -32,7 +32,7 @@ async function unzip(u8, e) {
   if (e.lock) throw new Bad('Tệp KMZ có đặt mật khẩu nên không mở được.');
   if (e.us > 6e8) throw new Bad('Tệp bên trong KMZ quá lớn so với bộ nhớ điện thoại.');
   const v = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), s = e.at + 30 + v.getUint16(e.at + 26, true) + v.getUint16(e.at + 28, true), d = u8.subarray(s, s + e.cs);
-  if (e.m === 0) return d; if (e.m !== 8) throw new Bad('Tệp KMZ dùng kiểu nén chưa hỗ trợ.');
+  if (e.m === 0) return d; if (e.m !== 8) throw new Bad('Tệp KMZ dùng kiểu nén chưa hỗ trợ.'); if (!self.DecompressionStream) throw new Bad('Cần iOS 16.4 trở lên để mở tệp KMZ. Hãy cập nhật iPhone, hoặc dùng tệp KML.');
   try { return new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); }
   catch (_) { throw new Bad('Tệp KMZ bị hỏng hoặc tải chưa xong. Hãy tải lại tệp.'); }
 }
