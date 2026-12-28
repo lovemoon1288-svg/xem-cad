@@ -16,7 +16,7 @@ const SAT = { url: esri('World_Imagery'), max: 19, by: eA, fine: 1 };
 const BASE = {
   sat: ['Vệ tinh', 'Esri World Imagery', [SAT]],
   hyb: ['Vệ tinh kèm tên đường', 'Esri', [SAT, { url: esri('Reference/World_Transportation'), max: 19 }]], // không dùng lớp địa danh của Esri: còn tên huyện, xã trước 1/7/2025
-  s2: ['Vệ tinh mới nhất, 10 m', 'Sentinel-2, chụp lại sau vài ngày. Thấy rõ tuyến đường, sông, khu đất; không rõ từng nhà. Tải khoảng 3 đến 10 MB mỗi vùng', []],
+  s2: ['Vệ tinh mới nhất, 10 m', 'Sentinel-2, chụp lại sau vài ngày. Có thanh kéo để so với ảnh Esri nét ở cùng chỗ. Tải khoảng 3 đến 10 MB mỗi vùng', []],
   osm: ['Bản đồ đường', 'OpenStreetMap', [{ url: (z, y, x) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, max: 19, by: oA }]],
   top: ['Địa hình, đường đồng mức', 'OpenTopoMap', [{ url: (z, y, x) => `https://${'abc'[(x + y) % 3]}.tile.opentopomap.org/${z}/${x}/${y}.png`, max: 17, by: oA + ', SRTM, © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)' }]],
   none: ['Không nền', 'Không tải gì từ mạng', []]
@@ -41,18 +41,22 @@ const Tiles = L.GridLayer.extend({
   },
   _initTile(t) { L.GridLayer.prototype._initTile.call(this, t); const s = this.getTileSize(); t.style.width = s.x + .6 + 'px'; t.style.height = s.y + .6 + 'px'; } // chồng mép để không hở vạch giữa các ô
 });
-let base = [];
+let base = [], mix = 1;
+const add = (b, rank, off, more) => { const l = new Tiles({ url: b.url, rank, off, tileSize: 256 / 2 ** off, maxNativeZoom: b.max - off, maxZoom: 22, attribution: rank === 1 ? b.by : '', updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 2, ...more }); l.on('tileunload', e => e.tile.stop()); return l.addTo(map); };
+const fine = b => devicePixelRatio > 1 ? [add(b, 2, 1, { updateWhenIdle: true, keepBuffer: 1, maxZoom: b.max - 1 })] : [];
 function setBase(k) {
   if (!BASE[k]) k = 'sat'; opt.base = k; store.set('opt', opt); base.forEach(l => l.remove()); $('map').className = $('map').className.replace(/\b(sat|hyb|s2|osm|top|none)\b/g, '').trim() + ' ' + k;
-  const add = (b, rank, off, more) => { const l = new Tiles({ url: b.url, rank, off, tileSize: 256 / 2 ** off, maxNativeZoom: b.max - off, maxZoom: 22, attribution: rank === 1 ? b.by : '', updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 2, ...more }); l.on('tileunload', e => e.tile.stop()); return l.addTo(map); };
   // Ảnh vệ tinh gồm ba lớp chồng nhau: mờ (1 đến 4 ô phủ kín màn hình), vừa, và nét cho màn hình Retina khi bản đồ đứng yên
-  base = BASE[k][2].flatMap(b => b.fine ? [add(b, 0, -2, { updateWhenZooming: true }), add(b, 1, 0), ...(devicePixelRatio > 1 ? [add(b, 2, 1, { updateWhenIdle: true, keepBuffer: 1, maxZoom: b.max - 1 })] : [])] : [add(b, 1, 0)]);
+  base = BASE[k][2].flatMap(b => b.fine ? [add(b, 0, -2, { updateWhenZooming: true }), add(b, 1, 0), ...fine(b)] : [add(b, 1, 0)]);
   if (k === 's2') { // thu nhỏ quá thì dùng ảnh Esri; bên dưới lớp 10 m để ảnh Esri mờ cho biết chỗ chưa tải xong
-    const dim = add(SAT, 0, -2, { updateWhenZooming: true }), z = () => dim.setOpacity(map.getZoom() < S2.MIN ? 1 : .35); map.on('zoomend', z); dim.on('remove', () => map.off('zoomend', z)); z();
-    base = [dim, add(SAT, 1, 0, { maxZoom: S2.MIN - 1 }), new S2.Layer({ minZoom: S2.MIN, maxZoom: 22, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1, attribution: `Chứa dữ liệu Copernicus Sentinel ${new Date().getFullYear()} đã xử lý` }).on('tileunload', e => { e.tile.gone = 1; }).addTo(map)];
+    const dim = add(SAT, 0, -2, { updateWhenZooming: true }), z = () => dim.setOpacity(map.getZoom() < S2.MIN || mix < 1 ? 1 : .35); mix = 1; $('mixR').value = 100; map.on('zoomend', z); dim.on('remove', () => map.off('zoomend', z)); z();
+    base = [dim, add(SAT, 1, 0, { maxZoom: S2.MIN - 1 }), new S2.Layer({ minZoom: S2.MIN, maxZoom: 22, zIndex: 5, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1, attribution: `Chứa dữ liệu Copernicus Sentinel ${new Date().getFullYear()} đã xử lý` }).on('tileunload', e => { e.tile.gone = 1; }).addTo(map)];
   }
   adm(); capt();
 }
+// Thanh Nét – Mới của nền Sentinel-2: kéo về Nét thì ảnh mới mờ dần, lộ ảnh Esri nét ở cùng chỗ. Chỉ tải ảnh nét khi kéo
+$('mixR').oninput = e => { if (opt.base !== 's2') return; mix = e.target.value / 100; if (mix < 1 && base.length < 4) { base.push(add({ ...SAT, by: '' }, 1, 0, { minZoom: S2.MIN }), ...fine(SAT)); } base[0].setOpacity(mix < 1 ? 1 : .35); base[2].setOpacity(mix); };
+$('mixR').onchange = () => { if (opt.base === 's2' && mix === 1) base.splice(3).forEach(l => l.remove()); };
 
 // ---------- Địa giới xã, phường tỉnh Ninh Bình (nb.js) ----------
 const arc = NB.a.map(s => { const r = []; let i = 0, a = 0, b = 0; const n = () => { let v = 0, k = 0, c; do { c = s.charCodeAt(i++) - 63; v |= (c & 31) << k; k += 5; } while (c >= 32); return v & 1 ? ~(v >> 1) : v >> 1; }; while (i < s.length) { a += n(); b += n(); r.push([a / 1e5, b / 1e5]); } return r; });
@@ -83,12 +87,13 @@ async function esriShot() {
   const a = r.results?.find(x => /^\d{8}$/.test(x.attributes?.['DATE (YYYYMMDD)']))?.attributes, v = a ? { d: a['DATE (YYYYMMDD)'], r: +a['RESOLUTION (M)'] } : null; if (r.results) shots.set(k, v); return v;
 }
 function capt() { // chờ bản đồ đứng yên rồi mới hỏi; đang dẫn đường thì không hiện
-  clearTimeout(capT); cap(capS); const n = ++capN, k = opt.base, z = map.getZoom(); if (R?.go || !(k === 's2' || (k === 'sat' || k === 'hyb') && z >= 12)) return cap('');
+  clearTimeout(capT); cap(capS); const n = ++capN, k = opt.base, z = map.getZoom(); $('mix').hidden = !(k === 's2' && z >= S2.MIN && !R?.go); $('mixL').textContent = $('mixN').textContent = ''; if (R?.go || !(k === 's2' || (k === 'sat' || k === 'hyb') && z >= 12)) return cap('');
   if (k === 's2' && z < S2.MIN) return cap('Phóng to để xem ảnh mới nhất'); if (k === 's2' && !base[2]?.picked) cap('Đang tìm ngày ít mây');
   capT = setTimeout(async () => {
     try {
       if (k !== 's2') { shot = await esriShot(); if (n === capN) cap(shot && `Ảnh chụp ${dmy(shot.d)}${Date.now() - Date.UTC(+shot.d.slice(0, 4), +shot.d.slice(4, 6) - 1, 1) > 4e10 ? '. Xem ảnh mới hơn' : ''}`); return; }
-      S2.look(map); const { c, cl } = await S2.current(); if (n !== capN) return; base[2].picked = true; const t = cl => `Ảnh chụp ${dmy(c.d)}${cl > 10 ? `, mây che ${cl} %` : ''}`; cap(t(cl)); if (await S2.again() && n === capN) { base[2].redraw(); capt(); }
+      S2.look(map); const { c, cl } = await S2.current(); if (n !== capN) return; base[2].picked = true; const t = cl => `Ảnh mới chụp ${dmy(c.d)}${cl > 10 ? `, mây che ${cl} %` : ''}`; cap(t(cl)); $('mixN').textContent = dmy(c.d); if (await S2.again() && n === capN) { base[2].redraw(); return capt(); }
+      const o = z < 12 ? null : await esriShot().catch(() => null); if (n === capN) $('mixL').textContent = o ? dmy(o.d) : '';
     } catch (_) { if (n === capN) cap(k === 's2' ? 'Chưa tải được ảnh mới. Chạm để thử lại' : ''); }
   }, k === 's2' ? 250 : 700);
 }
@@ -101,7 +106,7 @@ let kmzF = null; $('cap').onclick = () => { if (/thử lại/.test($('cap').text
 async function capSheet(n) {
   const s2 = opt.base === 's2', c = map.getCenter(), u = here(); $('capU').hidden = !u; if (u) $('capU').innerHTML = `<b>${u.n}, tỉnh Ninh Bình</b>\nTrước 1/7/2025: ${esc(u.old)}`; $('capI').hidden = !/sat|hyb|s2/.test(opt.base); $('capG').href = `https://www.google.com/maps/@?api=1&map_action=map&center=${c.lat.toFixed(6)}%2C${c.lng.toFixed(6)}&zoom=${Math.round(map.getZoom())}&basemap=satellite`;
   $('capB').textContent = s2 ? 'Về ảnh Esri nét hơn' : 'Xem ảnh mới nhất (10 m)'; $('capM').hidden = true; if (!n) $('capL').innerHTML = '';
-  $('capI').textContent = s2 ? 'Sentinel-2, 10 m mỗi điểm ảnh. Chọn ngày muốn xem, có thể so sánh tiến độ giữa các ngày. Phần trăm mây tính cho khu vực đang xem; sương mù có thể không được đếm.' : `Giữa màn hình: ảnh Esri chụp ngày ${shot ? `${dmy(shot.d)}, ${nf(shot.r, 1)} m mỗi điểm ảnh` : 'chưa rõ'}. Muốn ảnh mới hơn, dùng Sentinel-2: chụp lại sau vài ngày nhưng chỉ nét 10 m, thấy tuyến đường và khu đất, không rõ từng nhà.`;
+  $('capI').textContent = s2 ? 'Sentinel-2, 10 m mỗi điểm ảnh. Kéo thanh Nét – Mới trên bản đồ để so với ảnh Esri nét. Chọn ngày khác ở dưới để so sánh tiến độ. Phần trăm mây tính cho khu vực đang xem; sương mù có thể không được đếm.' : `Giữa màn hình: ảnh Esri chụp ngày ${shot ? `${dmy(shot.d)}, ${nf(shot.r, 1)} m mỗi điểm ảnh` : 'chưa rõ'}. Muốn ảnh mới hơn, dùng Sentinel-2: chụp lại sau vài ngày nhưng chỉ nét 10 m, thấy tuyến đường và khu đất, không rõ từng nhà.`;
   kmzF = null; $('capE').hidden = true; if (name && navigator.canShare) idb(s => s.get(name)).then(r => { const f = r && new File([r.buf], name, { type: /\.kml$/i.test(name) ? 'application/vnd.google-earth.kml+xml' : 'application/vnd.google-earth.kmz' }); if (f && navigator.canShare({ files: [f] })) { kmzF = f; $('capE').hidden = false; } }).catch(() => {}); // đọc sẵn: iPhone chỉ cho chia sẻ ngay trong lần chạm
   if (!s2) return; $('capM').disabled = true; $('capM').hidden = false; $('capM').textContent = 'Đang tìm';
   try {
@@ -413,7 +418,8 @@ function lead(p) { // Đọc chỉ dẫn theo khoảng cách tới chỗ rẽ. p
 
 // ---------- Khung nhìn ----------
 function zoomTo(B, max = 19) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const q of B) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[2]); d = Math.max(d, q[3]); } if (a <= c) map.fitBounds([[Geo.lat(d), Geo.lon(a)], [Geo.lat(b), Geo.lon(c)]], { padding: [34, Math.min(34, map.getSize().y / 5)], maxZoom: max, animate: false }); }
-const fit = () => { if (!doc) return; const v = doc.leaves.filter(l => l.on); zoomTo((v.length ? v : doc.leaves).map(l => l.bb)); }; $('fit').onclick = fit;
+const fit = () => { if (!doc) return map.fitBounds(L.latLngBounds(NB.o.flatMap(i => arc[i])), { padding: [16, 16], animate: false }); // chưa mở tệp thì về toàn tỉnh Ninh Bình
+  const v = doc.leaves.filter(l => l.on); zoomTo((v.length ? v : doc.leaves).map(l => l.bb)); }; $('fit').onclick = fit;
 function setFull(on, tapped) { // iPhone không cho web ẩn thanh Safari; Android, iPad và máy tính thì ẩn được
   document.body.classList.toggle('full', on); $('full').setAttribute('aria-pressed', on); $('full').setAttribute('aria-label', on ? 'Thoát toàn màn hình' : 'Toàn màn hình'); document.querySelector('meta[name=theme-color]').content = on ? '#000000' : '#00509e';
   if (tapped) { store.set('full', on); const d = document.documentElement; try { if (on) d.requestFullscreen?.()?.catch?.(() => {}); else if (document.fullscreenElement) document.exitFullscreen(); } catch (_) {} }
