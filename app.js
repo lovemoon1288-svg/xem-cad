@@ -301,7 +301,7 @@ for (const k of ['bg', 'enc', 'un', 'kx', 'ky', 'sn']) { const e = $('o-' + k); 
 $('bInfo').onclick = () => { if (!doc) return show('open'); const V0 = { AC1015: '2000', AC1018: '2004', AC1021: '2007', AC1024: '2010', AC1027: '2013', AC1032: '2018' }, r = [['Tệp', name], ['Định dạng', doc.ver === 'DXF' ? 'DXF' : 'DWG ' + (V0[doc.ver] || doc.ver)], ['Số lớp', doc.layers.length], ['Số đối tượng Model', doc.spaces[0].ents.length.toLocaleString('vi-VN')], ['Số layout', doc.spaces.length - 1], ['Khung nhìn trong các layout', doc.spaces.reduce((a, s) => a + s.vps.length, 0)], ...(doc.prox ? [['Đối tượng riêng vẽ theo hình đại diện', doc.prox.toLocaleString('vi-VN')]] : []), ...doc.xrefs.map(x => ['Xref chưa kèm theo', x])], m = Object.entries(doc.miss); $('inf').innerHTML = r.map(([a, b]) => `<div class="it"><span><small>${esc(a)}</small>${esc(b)}</span></div>`).join('') + (m.length ? `<h2 style="font-size:16px;color:var(--red)">Chưa hiển thị được</h2>` + m.map(([a, b]) => `<div class="it"><span>${esc(a)}</span><b>${b}</b></div>`).join('') + '<p style="font-size:14px">Trên AutoCAD, hãy xuất bản sao sang đối tượng thường (lệnh EXPORTTOAUTOCAD hoặc phá khối) rồi mở lại.</p>' : '<p>Mọi đối tượng đều đã được hiển thị.</p>'); show('info'); };
 
 // ---------- Tệp gần đây (IndexedDB trên máy) ----------
-const idb = f => new Promise((ok, no) => { try { const r = indexedDB.open('cad', 1); r.onupgradeneeded = () => r.result.createObjectStore('f', { keyPath: 'name' }); r.onerror = () => no(r.error); r.onsuccess = () => { const t = r.result.transaction('f', 'readwrite'), q = f(t.objectStore('f')); t.oncomplete = () => { ok(q?.result); r.result.close(); }; t.onerror = t.onabort = () => no(t.error); }; } catch (e) { no(e); } });
+const idb = (f, db = 'cad') => new Promise((ok, no) => { try { const r = indexedDB.open(db, 1); r.onupgradeneeded = () => r.result.createObjectStore('f', { keyPath: 'name' }); r.onerror = () => no(r.error); r.onsuccess = () => { const t = r.result.transaction('f', 'readwrite'), q = f(t.objectStore('f')); t.oncomplete = () => { ok(q?.result); r.result.close(); }; t.onerror = t.onabort = () => no(t.error); }; } catch (e) { no(e); } });
 const index = () => store.get('files', []);
 async function keep(n, buf) { if (buf.byteLength > 60e6) return; try { await idb(s => s.put({ name: n, buf })); let l = [{ n, s: buf.byteLength, t: Date.now() }, ...index().filter(f => f.n !== n)]; for (const f of l.slice(8)) await idb(s => s.delete(f.n)); store.set('files', l.slice(0, 8)); } catch (_) {} }
 function recents() { $('rec').innerHTML = index().map((f, i) => `<div class="it"><button data-r="${i}" style="flex:1;text-align:left;padding:0;overflow-wrap:anywhere">${esc(f.n)}<small>${nf(f.s / 1048576, 2)} MB, ${new Date(f.t).toLocaleDateString('vi-VN')}</small></button><button class="b" data-d="${i}" aria-label="Xóa ${esc(f.n)}">Xóa</button></div>`).join('') + '<button class="it" data-s><span>Bản vẽ mẫu<small>Bình đồ và trắc ngang tự sinh để xem thử</small></span></button>'; }
@@ -312,7 +312,7 @@ $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = 
 function fromText(s) {
   const b = s.replace(/^data:[^,]*,/, '').replace(/\s+/g, ''); if (b.length < 40 || !/^[A-Za-z0-9+/]+=*$/.test(b)) return false;
   let r; try { r = atob(b); } catch (_) { return false; }
-  if (!/^AC\d{4}/.test(r) && !/^(\xef\xbb\xbf)?\s*(0|999)\s|^AutoCAD Binary DXF/.test(r.slice(0, 40))) return false;
+  if (!/^AC\d{4}|^PK\x03\x04/.test(r) && !/^(\xef\xbb\xbf)?\s*((0|999)\s|<\?xml|<kml)|^AutoCAD Binary DXF/.test(r.slice(0, 40))) return false;
   const u = new Uint8Array(r.length); for (let i = 0; i < u.length; i++) u[i] = r.charCodeAt(i);
   const t = new Date(), z = n => String(n).padStart(2, '0'); load(u.buffer, `Bản vẽ nhận ${z(t.getHours())}.${z(t.getMinutes())} ngày ${z(t.getDate())}-${z(t.getMonth() + 1)}`, true); return true;
 }
@@ -347,7 +347,11 @@ const sample = () => load(new TextEncoder().encode(self.SAMPLE_DXF).buffer, 'B�
 // ---------- Nạp bản vẽ ----------
 let wk = null, warm = null;
 const prep = () => { if (!warm && !wk) try { warm = new Worker('worker.js'); warm.onerror = () => { warm = null; }; warm.postMessage({ warm: 1 }); } catch (_) { warm = null; } }; // Nạp sẵn bộ đọc để lần mở tệp sau nhanh hơn
+// Tệp KMZ, KML (tệp nén PK hoặc XML): chuyển sang ứng dụng xem bản đồ trong thư mục kmz
+const isMap = buf => { const s = String.fromCharCode(...new Uint8Array(buf, 0, Math.min(80, buf.byteLength))); return s.startsWith('PK\x03\x04') || /^(\xef\xbb\xbf|\xff\xfe|\xfe\xff)?\s*<(\?xml|kml)/.test(s.replace(/\0/g, '')); };
+async function toMap(buf, n) { show(); try { await idb(s => s.put({ name: '#nhan', n: n.replace(/^Bản vẽ nhận/, 'KMZ nhận'), buf }), 'kmz'); location.href = 'kmz/#nhan'; } catch (_) { toast('Không chuyển được tệp sang ứng dụng xem bản đồ. Hãy mở Linh_KMZ rồi chọn tệp.'); } }
 function load(buf, n, save) {
+  if (!self.NATIVE && isMap(buf)) return toMap(buf, n);
   show(); $('wait').hidden = false; $('wt').textContent = 'Đang chuẩn bị'; if (wk) wk.terminate();
   const fail = m => { $('wait').hidden = true; wk?.terminate(); wk = null; toast(m); };
   try { wk = warm || new Worker('worker.js'); warm = null; } catch (_) { return fail('Trình duyệt không cho chạy bộ đọc bản vẽ.'); }
@@ -362,7 +366,7 @@ function load(buf, n, save) {
 function go(i) { const k = doc.spaces.indexOf(sp); if (k >= 0) views[k] = V; sp = doc.spaces[i]; pts = []; sel = []; mark = null; document.querySelectorAll('#tabs button').forEach((b, j) => b.setAttribute('aria-pressed', i === j)); setTool(tool); if (views[i]) { V = views[i]; render(); } else fit(); }
 $('tabs').onclick = e => { const t = e.target.dataset.t; if (t) go(+t); };
 if (store.get('full', false)) setFull(true); size();
-if (self.NATIVE) { const n = self.webkit?.messageHandlers?.ready; $('paste').hidden = $('guide').hidden = true; $('off').textContent = 'Ứng dụng chạy được khi không có mạng.'; if (!self.HAS_FILE) sample(); n?.postMessage('ready'); }
+if (self.NATIVE) { const n = self.webkit?.messageHandlers?.ready; $('paste').hidden = $('guide').hidden = $('map').hidden = true; $('off').textContent = 'Ứng dụng chạy được khi không có mạng.'; if (!self.HAS_FILE) sample(); n?.postMessage('ready'); }
 else if (location.hash === '#dan') { receive(true); prep(); }
 else if (!fromHash()) { sample(); if (index().length) { recents(); show('open'); } }
 self.__cad = { get s() { return { doc, sp, V, pts, sel, front, job, cost, same: !!front.V && same(V, front.V) }; }, w2s, set(v) { V = v; render(); }, load, setTool, opt, render, lines, vpM };

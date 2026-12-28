@@ -5,3 +5,15 @@
 Phát hành theo giấy phép GPL-3.0, vì dùng thư viện đọc DWG [libredwg-web 0.9.11](https://github.com/mlightcad/libredwg-web) (GPL-3.0). `libredwg-wasm.js` là tệp wasm gốc của thư viện, nén gzip và mã hóa base64.
 
 `libredwg.js` có hai sửa đổi so với bản gốc (27/12/2026): đọc góc xoay khung nhìn từ trường `VIEWTWIST`, và trả về hình đại diện của đối tượng riêng. `libredwg-glue.js` bỏ phần `export` để chạy trong worker.
+
+## Linh_KMZ (thư mục `kmz`)
+
+Ứng dụng web mở tệp KMZ, KML trên bản đồ: https://lovemoon1288-svg.github.io/xem-cad/kmz/
+
+- Hiện điểm, đường, vùng, ảnh phủ (kể cả ảnh chia ô nhiều mức), biểu tượng và ảnh kèm trong KMZ. Bật tắt theo thư mục, tìm theo tên, đo dài, diện tích, tọa độ, định vị, chỉ đường.
+- Tọa độ VN-2000 tính theo 7 tham số của Quyết định 05/2007/QĐ-BTNMT (EPSG:6960), kinh tuyến trục do người dùng chọn. Phép tính đã đối chiếu với thư viện PROJ.
+- Tệp KMZ được đọc ngay trên máy, không gửi đi đâu. Ảnh nền tải từ Esri, OpenStreetMap, OpenTopoMap theo khu vực đang xem; biểu tượng và ảnh mà tệp dẫn từ mạng cũng được tải khi cần.
+- Chưa hiển thị: mô hình 3D, ảnh gắn cố định trên màn hình, liên kết mạng. Ứng dụng liệt kê các mục này trong bảng Thông tin.
+- Linh_Tc tự chuyển tệp KMZ, KML sang Linh_KMZ, nên phím tắt Linh_Tc-3 dùng được cho cả hai loại tệp.
+
+Khi sửa tệp trong `kmz`, tăng số phiên bản `VER` trong `kmz/sw.js`. Thư viện kèm theo: [Leaflet 1.9.4](https://leafletjs.com) (BSD-2-Clause).
