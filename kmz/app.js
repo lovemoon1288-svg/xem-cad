@@ -322,7 +322,7 @@ const aloud = t => t.normalize('NFC').replace(/(^|[^\p{L}\d])(QL|CT|ĐT|DT|TL|HL
 const kmV = d => d >= 950 ? `${String(d >= 9500 ? Math.round(d / 1000) : Math.round(d / 100) / 10).replace('.', ',')} ki lô mét` : `${Math.max(10, d >= 100 ? Math.round(d / 50) * 50 : Math.round(d / 10) * 10)} mét`;
 function speak(t, pri, test) { // pri: câu gấp (tới chỗ rẽ) được cắt câu thường; hai câu gấp thì đọc nối nhau
   if ((opt.vo !== '1' && !test) || noVoice()) return; const last = utt[utt.length - 1], cut = (SS.speaking || SS.pending) && !(last?.pri && Date.now() - last.t0 < 12000); if (cut) SS.cancel();
-  const u = new SpeechSynthesisUtterance(aloud(t)), v = voice(); u.lang = 'vi-VN'; if (v) u.voice = v; u.pri = pri; u.t0 = Date.now(); if (cut) utt = []; u.w = cut || utt.some(x => x.w); utt = [...utt.slice(-3), u]; if (u.w) setTimeout(() => utt.forEach(x => { if (x.w) { x.w = false; SS.speak(x); } }), 120); else SS.speak(u); // vừa ngắt câu cũ thì chờ một chút rồi mới đọc. // giữ tham chiếu, nếu không Safari có thể bỏ câu giữa chừng
+  const u = new SpeechSynthesisUtterance(aloud(t)), v = voice(); u.lang = 'vi-VN'; if (v) u.voice = v; u.pri = pri; u.t0 = Date.now(); if (cut) utt = []; u.w = cut || utt.some(x => x.w); utt = [...utt.slice(-3), u]; if (u.w) setTimeout(() => utt.forEach(x => { if (x.w) { x.w = false; SS.speak(x); } }), 120); else SS.speak(u); // vừa ngắt câu cũ thì chờ một chút rồi mới đọc; giữ tham chiếu trong utt, nếu không Safari có thể bỏ câu giữa chừng
 }
 const hush = () => { utt = []; SS?.cancel(); };
 function lead(p) { // Đọc chỉ dẫn theo khoảng cách tới chỗ rẽ. p: câu mở đầu, có p thì đọc ngay chỉ dẫn đầy đủ
