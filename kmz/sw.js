@@ -1,5 +1,5 @@
 // Lưu toàn bộ ứng dụng vào máy. Khi cập nhật tệp nào, đổi số phiên bản ở dòng dưới.
-const VER = 'xem-kmz-app-7', TILES = 'xem-kmz-nen', MAX = 4000;
+const VER = 'xem-kmz-app-8', TILES = 'xem-kmz-nen', MAX = 4000;
 const FILES = ['./', 'index.html', 'app.js', 'geo.js', 'kml.js', 's2.js', 'nb.js', 'sample.js', 'leaflet.js', 'leaflet.css', 'manifest.webmanifest', 'logo-180.png', 'logo-192.png', 'logo-512.png'];
 const TILE = /^https:\/\/((server|services)\.arcgisonline\.com|tile\.openstreetmap\.org|[abc]\.tile\.opentopomap\.org)\//;
 self.addEventListener('install', e => e.waitUntil(caches.open(VER).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
